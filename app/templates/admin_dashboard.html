@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin Dashboard — ScholarSetu</title>
@@ -16,9 +17,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-layout.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-components.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-panels.css') }}">
-    <style id="tab-init-style">
-        #sb-notice, #sb-students, #sb-generate, #sb-upload, #sb-export, #sb-query, #sb-invite { opacity: 0; }
-    </style>
+
 </head>
 
 <body>
@@ -64,8 +63,8 @@
                 <div class="dropdown-header">
                     <div class="dropdown-avatar">{{ initials }}</div>
                     <div>
-                        <div class="dropdown-name">Dr. Amruta Kulkarni</div>
-                        <div class="dropdown-role">Scholarship Coordinator</div>
+                        <div class="dropdown-name">{{ admin_name }}</div>
+                        <div class="dropdown-role">{{ admin_role }}</div>
                     </div>
                 </div>
                 <nav class="dropdown-menu">
@@ -80,9 +79,12 @@
                     </a>
                     <div class="dropdown-divider"></div>
                     <a href="#" class="dropdown-item" role="menuitem" id="dd-manage-cols">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                            <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>
-                            <line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <line x1="3" y1="9" x2="21" y2="9" />
+                            <line x1="3" y1="15" x2="21" y2="15" />
+                            <line x1="9" y1="3" x2="9" y2="21" />
                         </svg>
                         Manage Columns
                     </a>
@@ -337,8 +339,13 @@
                             </div>
                             <div class="form-row"><label class="form-label" for="m-email">Email</label><input
                                     class="form-input" id="m-email" type="email"></div>
-                            <div class="form-row"><label class="form-label" for="m-contact">Contact</label><input
-                                    class="form-input" id="m-contact" type="tel"></div>
+                            <div class="form-row">
+                                <label class="form-label" for="m-contact">Contact</label>
+                                <input class="form-input" id="m-contact" type="tel" maxlength="10" inputmode="numeric"
+                                    pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" autocomplete="tel">
+                                <div class="field-error" id="m-contact-error"
+                                    style="display:none;font-size:12px;color:#b91c1c;margin-top:4px;"></div>
+                            </div>
                             <div class="form-row"><label class="form-label" for="m-dept">Department</label>
                                 <select class="form-select" id="m-dept">
                                     <option>Computer Engineering</option>
@@ -443,33 +450,24 @@
                 </div>
 
                 <div class="upload-result" id="upload-result">
-                    <div class="upload-filename" id="upload-filename">Students_Filled_Apr2025.xlsx · 312 rows detected
+                    <div class="upload-filename" id="upload-filename">No file uploaded yet · Ready to receive data
                     </div>
                     <div class="upload-metrics">
                         <div class="upload-metric-card green">
-                            <div class="upload-metric-val">287</div>
+                            <div class="upload-metric-val">0</div>
                             <div class="upload-metric-label">✅ Records Updated</div>
                         </div>
                         <div class="upload-metric-card amber">
-                            <div class="upload-metric-val">18</div>
+                            <div class="upload-metric-val">0</div>
                             <div class="upload-metric-label">⚠️ PRNs Not Matched</div>
                         </div>
                         <div class="upload-metric-card gray">
-                            <div class="upload-metric-val">7</div>
+                            <div class="upload-metric-val">0</div>
                             <div class="upload-metric-label">⏭ Rows Skipped</div>
                         </div>
                     </div>
                     <button class="unmatched-toggle" id="unmatched-toggle">View Unmatched PRNs ▼</button>
                     <div class="unmatched-list" id="unmatched-list">
-                        <span class="prn-chip">2022ENTC9901</span><span class="prn-chip">2019MECH0003</span>
-                        <span class="prn-chip">2023IT1102</span><span class="prn-chip">2020COMP9977</span>
-                        <span class="prn-chip">2022CIVIL0099</span><span class="prn-chip">2021ELEX0087</span>
-                        <span class="prn-chip">2019COMP0014</span><span class="prn-chip">2022MECH0201</span>
-                        <span class="prn-chip">2023IT0045</span><span class="prn-chip">2020CIVIL0099</span>
-                        <span class="prn-chip">2021ENTC0200</span><span class="prn-chip">2022ELEX0301</span>
-                        <span class="prn-chip">2020COMP0412</span><span class="prn-chip">2023MECH0019</span>
-                        <span class="prn-chip">2021IT0098</span><span class="prn-chip">2023CIVIL0405</span>
-                        <span class="prn-chip">2020ENTC0088</span><span class="prn-chip">2022COMP0500</span>
                     </div>
                     <div class="upload-action-row">
                         <button class="btn-saffron" id="up-confirm-btn">Confirm &amp; Apply to Database</button>
@@ -481,7 +479,7 @@
             <section class="tab-panel" id="panel-export" role="tabpanel">
                 <h2 class="panel-heading">Export Student Data</h2>
                 <p class="panel-sub">Download the complete or filtered student dataset in .xlsx format for submissions
-                    or record keeping.</edit modalp>
+                    or record keeping.</p>
 
                 <div class="export-cards">
                     <div class="export-card">
@@ -499,6 +497,7 @@
                             <div class="export-card-title">Export by Department</div>
                             <div class="export-card-desc">Download records for a specific department only.</div>
                             <select class="sd-filter" id="exp-dept-sel" style="margin-bottom:12px;display:block;">
+                                <option value="">— Select Department —</option>
                                 <option>Computer Engineering</option>
                                 <option>Mechanical</option>
                                 <option>Civil</option>
@@ -517,6 +516,7 @@
                             <div class="export-card-title">Export by Year of Study</div>
                             <div class="export-card-desc">Download records for a specific year group only.</div>
                             <select class="sd-filter" id="exp-year-sel" style="margin-bottom:12px;display:block;">
+                                <option value="">— Select Year —</option>
                                 <option>1st Year</option>
                                 <option>2nd Year</option>
                                 <option>3rd Year</option>
@@ -542,13 +542,13 @@
 
                 <div class="qt-filter-bar" role="tablist" aria-label="Filter queries">
                     <button class="qt-pill active" id="qt-filter-all" role="tab" aria-selected="true">
-                        All <span class="qt-count" id="qt-cnt-all">14</span>
+                        All <span class="qt-count" id="qt-cnt-all">0</span>
                     </button>
                     <button class="qt-pill" id="qt-filter-unanswered" role="tab" aria-selected="false">
-                        ❓ Unanswered <span class="qt-count" id="qt-cnt-unanswered">6</span>
+                        ❓ Unanswered <span class="qt-count" id="qt-cnt-unanswered">0</span>
                     </button>
                     <button class="qt-pill" id="qt-filter-replied" role="tab" aria-selected="false">
-                        ✅ Replied <span class="qt-count" id="qt-cnt-replied">8</span>
+                        ✅ Replied <span class="qt-count" id="qt-cnt-replied">0</span>
                     </button>
                 </div>
 
@@ -573,7 +573,7 @@
                     <div class="active-link-label">🟢 Active Link · Academic Year 2025–26</div>
                     <div class="invite-link-row">
                         <input class="invite-link-input" id="invite-link-val" type="text" readonly
-                            value="https://scholarsetu.in/join/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+                            value="">
                         <button class="btn-saffron" id="invite-copy-btn"
                             style="display:inline-flex;align-items:center;gap:6px;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -675,15 +675,7 @@
         </button>
     </nav>
 
-    <script>
-        // Fires when page loads from bfcache (back/forward swipe)
-        window.addEventListener('pageshow', function (event) {
-            if (event.persisted) {
-                // page loaded from bfcache → force reload
-                window.location.reload();
-            }
-        });
-    </script>
+
 
     <div class="modal-overlay" id="col-modal" role="dialog" aria-modal="true">
         <div class="modal-card" style="max-width:440px;">
@@ -692,10 +684,12 @@
             </div>
             <div class="modal-body">
                 <div style="color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
-                    ⚠️ Deleting a column will permanently remove that data for <strong>all students</strong>. This cannot be undone.
+                    ⚠️ Deleting a column will permanently remove that data for <strong>all students</strong>. This
+                    cannot be undone.
                 </div>
                 <div id="col-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-                <div id="col-empty" style="display:none;color:var(--text-tertiary);font-size:13px;">No extra columns found.</div>
+                <div id="col-empty" style="display:none;color:var(--text-tertiary);font-size:13px;">No extra columns
+                    found.</div>
             </div>
             <div class="modal-footer">
                 <button class="btn-ghost" id="col-modal-close">Close</button>

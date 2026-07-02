@@ -1,4 +1,4 @@
-/* ── Design Tokens ── */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Design Tokens Ã¢â€â‚¬Ã¢â€â‚¬ */
 :root {
     --saffron: #FF6B00;
     --saffron-light: #FF8C38;
@@ -57,7 +57,7 @@ body {
     overflow-x: hidden;
 }
 
-/* ── Tricolor bar ── */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Tricolor bar Ã¢â€â‚¬Ã¢â€â‚¬ */
 .tricolor-bar {
     position: fixed;
     top: 0;
@@ -84,7 +84,7 @@ body {
     background: #138808;
 }
 
-/* ── Animations ── */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Animations Ã¢â€â‚¬Ã¢â€â‚¬ */
 @keyframes fadeUp {
     from {
         opacity: 0;

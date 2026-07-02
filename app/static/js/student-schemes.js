@@ -104,10 +104,9 @@ function buildCardHTML(scheme) {
                 <button class="btn-ghost-sm" data-open-scheme-docs="${key}">
                     📄 Required Documents
                 </button>
-                <a href="${scheme.official_link || 'https://mahadbt.maharashtra.gov.in'}"
-                    target="_blank" rel="noopener" class="btn-saffron-sm">
-                    Apply on MahaDBT ↗
-                </a>
+                <button class="btn-saffron-sm" onclick="showApplyComingSoon()">
+                    Guide to Apply on MahaDBT ↗
+                </button>
             </div>
         </article>`;
 }
@@ -148,46 +147,24 @@ function openSchemeDocModal(schemeKey) {
             ? `<div class="sdm-check checked"><svg viewBox="0 0 12 10" fill="none"><polyline points="1 5 4.5 8.5 11 1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`
             : `<div class="sdm-check"></div>`;
         return `
-          <li class="sdm-item" id="sdm-item-${idx}" data-guide-idx="${idx}" role="button" tabindex="0" aria-expanded="false">
+          <li class="sdm-item" id="sdm-item-${idx}">
             ${checkHtml}
             <span class="sdm-doc-name">${doc.name}</span>
-            <span class="sdm-arrow">▶</span>
-          </li>
-          <li class="doc-guide-card" id="sdm-guide-${idx}" aria-hidden="true">
-            <div class="doc-guide-img-placeholder">
-              <div class="placeholder-icon">${doc.guide.icon}</div>
-              <div class="placeholder-lbl">${doc.guide.label}</div>
-              <div style="font-size:11px; color:var(--text-light); margin-top:2px;">PDF infographic will appear here</div>
-            </div>
-            <div class="doc-guide-title">${doc.guide.title}</div>
-            <ol class="doc-guide-steps">
-              ${doc.guide.steps.map((s, i) => `<li><span class="step-num">${i + 1}</span><span>${s}</span></li>`).join('')}
-            </ol>
-            <button class="btn-pdf-ghost" data-pdf-guide="${idx}">
-              ⬇ Download PDF Guide
-            </button>
           </li>`;
     }).join('');
 
-    // Wire guide item clicks
-    list.querySelectorAll('.sdm-item[data-guide-idx]').forEach(item => {
-        item.addEventListener('click', function () {
-            toggleDocGuide(parseInt(this.dataset.guideIdx));
-        });
-        item.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') toggleDocGuide(parseInt(this.dataset.guideIdx));
-        });
-    });
 
-    // Wire PDF buttons
-    list.querySelectorAll('[data-pdf-guide]').forEach(btn => {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            alert('PDF Guide coming soon! This feature will link to downloadable infographics.');
-        });
-    });
 
     openModal('modal-scheme-docs');
+}
+
+window.showApplyComingSoon = function () {
+    closeModal('modal-scheme-docs');
+    openModal('modal-apply-soon');
+};
+
+function closeApplySoon() {
+    closeModal('modal-apply-soon');
 }
 
 function toggleDocGuide(idx) {

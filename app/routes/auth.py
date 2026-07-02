@@ -1,6 +1,6 @@
 from flask_mail import Message
 from datetime import datetime, timedelta
-from flask import jsonify, render_template, url_for, redirect
+from flask import jsonify, render_template, url_for, redirect, send_file, abort, current_app
 from flask import request, session 
 from flask import Blueprint
 from app.extensions import db, mail
@@ -9,6 +9,10 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import uuid
 import secrets
+
+# In-memory rate limit store (email -> last request timestamp)
+_reset_rate_limit = {}
+RESET_COOLDOWN_SECONDS = 60
 
 auth_bp = Blueprint('auth', __name__, url_prefix="/auth")
 
@@ -52,6 +56,11 @@ def login():
                     if not student.is_verified:
                         return redirect(url_for('auth.login') + '?error=pending')
 
+                    # Check if student's college is active
+                    student_college = College.query.filter_by(college_id=student.college_id).first()
+                    if not student_college or not student_college.status:
+                        return redirect(url_for('auth.login') + '?error=college_inactive')
+
                     session['user_id'] = student.student_id
                     session['role'] = role
                     return redirect(url_for('student.dashboard'))
@@ -64,7 +73,8 @@ def login():
                 session['role'] = role
                 return redirect(url_for('superadmin.dashboard'))
 
-            return redirect(url_for('auth.login') + '?error=1')
+            secret_path = os.getenv("SUPERADMIN_SECRET_PATH", "default-change-me")
+            return redirect(f'/superadmin/logME/{secret_path}?error=1')
 
     return render_template("login.html")
 
@@ -90,7 +100,27 @@ def register_college():
         college_type = data.get('college_type')
         admin_email  = data.get('admin_email')
         admin_phone  = data.get('admin_phone')
+        admin_name   = data.get('admin_name')
         password     = data.get('password')
+
+        # Validate phone — must be exactly 10 digits
+        phone_digits = ''.join(filter(str.isdigit, admin_phone or ''))
+        if len(phone_digits) != 10:
+            return jsonify({"success": False, "field": "admin_phone", "message": "Enter a valid 10-digit phone number"})
+
+        # Validate email format
+        import re
+        email_pattern = r'^[^\s@]+@[^\s@]+\.[^\s@]+$'
+        if not admin_email or not re.match(email_pattern, admin_email):
+            return jsonify({"success": False, "field": "admin_email", "message": "Enter a valid email address"})
+
+        # Validate password length
+        if not password or len(password) < 8:
+            return jsonify({"success": False, "field": "password", "message": "Password must be at least 8 characters"})
+
+        # Validate AISHE code format
+        if not re.match(r'^C-\d{5}$', aisheCode_check := (aishe_code or '').upper()):
+            return jsonify({"success": False, "field": "aishe_code", "message": "Invalid AISHE code format"})
 
         db_aishe_code  = College.query.filter_by(aishe_code=aishe_code).first()
         db_secret_key  = SecretKeys.query.filter_by(secret_key=secret_key, is_used=False).first()
@@ -115,6 +145,7 @@ def register_college():
             college_type = college_type,
             admin_email  = admin_email,
             admin_phone  = admin_phone,
+            admin_name   = admin_name,
             password     = encrypted_password
         )
 
@@ -207,14 +238,73 @@ def register_student():
             db.session.rollback()
             return jsonify({"success": False})
 
+        verify_link = url_for('auth.verify', token=verification_token, _external=True)
+
+        html_body = f'''<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Verify Your Email</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f7f4ef; font-family:'Inter',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:#f7f4ef;">
+<tr>
+<td align="center" style="padding:40px 20px;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="max-width:600px; margin:0 auto;">
+<tr>
+<td style="background:#0A1628; padding:24px 32px; border-radius:16px 16px 0 0; text-align:center;">
+<span style="color:#FF6B00; font-size:28px;">&#x1F393;</span>
+<h1 style="margin:8px 0 0 0; font-family:'Outfit','Inter',sans-serif; font-weight:800; font-size:26px; color:#ffffff; letter-spacing:-0.5px;">ScholarSetu</h1>
+<p style="margin:4px 0 0 0; font-size:13px; color:rgba(255,255,255,0.6); letter-spacing:0.5px;">MAHARASHTRA SCHOLARSHIP GUIDANCE PLATFORM</p>
+</td>
+</tr>
+<tr>
+<td style="background:#ffffff; padding:40px 32px; border-left:1px solid #e5e2dc; border-right:1px solid #e5e2dc;">
+<p style="font-size:17px; color:#1a1a1a; margin:0 0 6px 0; font-weight:600;">Hello {full_name} &#x1F44B;,</p>
+<p style="font-size:15px; color:#6b7280; line-height:1.7; margin:0 0 28px 0;">Welcome to your college's scholarship dashboard! Before we unlock everything, please confirm that this email belongs to you.</p>
+<div style="text-align:center; margin:36px 0;">
+<a href="{verify_link}" style="display:inline-block; background:linear-gradient(135deg,#FF6B00,#ff8533); color:#ffffff; padding:16px 36px; text-decoration:none; border-radius:10px; font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:15px; letter-spacing:0.3px;">&#x2713; Verify My Email Address</a>
+</div>
+<p style="font-size:13px; color:#9ca3af; text-align:center; margin:0 0 8px 0;">Or copy-paste this link into your browser:</p>
+<p style="font-size:13px; color:#FF6B00; text-align:center; word-break:break-all; margin:0 0 32px 0;">{verify_link}</p>
+<div style="background:#fef3c7; border-left:4px solid #f59e0b; padding:14px 18px; border-radius:8px;">
+<p style="margin:0; font-size:13px; color:#92400e; font-weight:500;">&#x23F0; This verification link expires in <strong>5 minutes</strong>. If it expires, you'll need to register again.</p>
+</div>
+</td>
+</tr>
+<tr>
+<td style="background:#f7f4ef; padding:24px 32px; border:1px solid #e5e2dc; border-top:none; border-radius:0 0 16px 16px; text-align:center;">
+<p style="font-size:11px; color:#9ca3af; margin:0 0 8px 0;">This is an automated email from <strong>ScholarSetu</strong> — Maharashtra Scholarship Guidance Platform.</p>
+<p style="font-size:11px; color:#d1d5db; margin:0;">&#x1F4CD; Maharashtra, India &nbsp;&bull;&nbsp; &#x1F4E7; reply to this email &nbsp;&bull;&nbsp; &copy; 2026 ScholarSetu</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>'''
+
+        text_body = f"""ScholarSetu — Verify Your Email
+Hello {full_name},
+
+Welcome to your college's scholarship dashboard! Please verify your email to activate your account.
+
+Verify Link: {verify_link}
+
+This link expires in 5 minutes.
+If you did not create a ScholarSetu account, please ignore this email.
+---
+© 2026 ScholarSetu · Maharashtra Scholarship Guidance Platform"""
+
         message = Message(
-            subject   = "Student Verification",
-            sender    = "gudekarnihar96@gmail.com",
-            recipients = [email]
+            subject = "Verify Your Email — ScholarSetu Account",
+            sender = (current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
+            recipients = [email],
+            html = html_body,
+            body = text_body
         )
-
-        message.html = f"<h1>This is STUDENT VERIFICATION mail</h1><br><a href='http://127.0.0.1:5000/auth/verify/{verification_token}'>Click here</a><br><h2 style='color:Red'>Link is valid for only 5 minutes</h2>"
-
         mail.send(message)
 
         return jsonify({"success": True})
@@ -230,14 +320,32 @@ def forgot_password():
 
         email=data.get("email")
 
+        # Server-side rate limit check
+        if email in _reset_rate_limit:
+            last_request = _reset_rate_limit[email]
+            elapsed = (datetime.utcnow() - last_request).total_seconds()
+            if elapsed < RESET_COOLDOWN_SECONDS:
+                wait_time = int(RESET_COOLDOWN_SECONDS - elapsed)
+                return jsonify({
+                    "success": False,
+                    "message": f"Please wait {wait_time} seconds before requesting another reset link."
+                })
+
         db_college= College.query.filter_by(admin_email=email).first()
 
         if db_college:
+            # Invalidate previous unused tokens for this email
+            old_tokens = PasswordResets.query.filter_by(email=email, is_used=False).all()
+            for old in old_tokens:
+                old.is_used = True
+            db.session.commit()
+
             token=secrets.token_urlsafe(36)
             expires_at=datetime.utcnow() + timedelta(minutes=15)
 
             passwordResets=PasswordResets(
                 email= email,
+                user_type= 'admin',
                 token= token,
                 expires_at= expires_at,
                 is_used= False
@@ -249,66 +357,71 @@ def forgot_password():
 
             except Exception as e:
                 db.session.rollback()
-                return jsonify({"success":False})
+                return jsonify({"success": False, "message": "Server error. Please try again."})
 
-            link= url_for('auth.forgot_password', token=token, _external=True)
+            reset_link = url_for('auth.reset_password_page', token=token, _external=True)
 
-            html_body=f'''<!DOCTYPE html>
-                            <html>
-                            <head>
-                            <meta charset="UTF-8">
-                            <title>Reset Password</title>
-                            </head>
-                            <body style="font-family: Arial, sans-serif; background-color: #f6f6f6; padding: 20px;">
+            html_body = f'''<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Reset Password</title></head>
+<body style="margin:0;padding:0;background-color:#f7f4ef;font-family:'Inter',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:#f7f4ef;"><tr><td align="center" style="padding:40px 20px;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="max-width:600px;margin:0 auto;">
+<tr><td style="background:#0A1628;padding:24px 32px;border-radius:16px 16px 0 0;text-align:center;">
+<span style="color:#FF6B00;font-size:28px;">&#x1F393;</span>
+<h1 style="margin:8px 0 0 0;font-family:'Outfit','Inter',sans-serif;font-weight:800;font-size:26px;color:#ffffff;">ScholarSetu</h1>
+<p style="margin:4px 0 0 0;font-size:13px;color:rgba(255,255,255,0.6);letter-spacing:0.5px;">COLLEGE ADMIN PASSWORD RESET</p></td></tr>
+<tr><td style="background:#ffffff;padding:40px 32px;border-left:1px solid #e5e2dc;border-right:1px solid #e5e2dc;">
+<p style="font-size:17px;color:#1a1a1a;margin:0 0 6px 0;font-weight:600;">Hello College Admin,</p>
+<p style="font-size:15px;color:#6b7280;line-height:1.7;margin:0 0 28px 0;">We received a request to reset the password for your college's ScholarSetu admin account.</p>
+<div style="text-align:center;margin:36px 0;">
+<a href="{reset_link}" style="display:inline-block;background:linear-gradient(135deg,#0A1628,#1a3a6b);color:#ffffff;padding:16px 36px;text-decoration:none;border-radius:10px;font-family:'Outfit','Inter',sans-serif;font-weight:700;font-size:15px;">&#x1F511; Reset Admin Password</a></div>
+<p style="font-size:13px;color:#9ca3af;text-align:center;margin:0 0 8px 0;">If button doesn't work:</p>
+<p style="font-size:13px;color:#0A1628;text-align:center;word-break:break-all;margin:0 0 24px 0;">{reset_link}</p>
+<div style="background:#fee2e2;border-left:4px solid #ef4444;padding:14px 18px;border-radius:8px;">
+<p style="margin:0;font-size:13px;color:#991b1b;font-weight:500;">&#x26A0;&#xFE0F; This link expires in 15 minutes. If you didn't request this, contact support immediately.</p></div>
+</td></tr>
+<tr><td style="background:#f7f4ef;padding:24px 32px;border:1px solid #e5e2dc;border-top:none;border-radius:0 0 16px 16px;text-align:center;">
+<p style="font-size:11px;color:#9ca3af;margin:0 0 8px 0;">Automated email from <strong>ScholarSetu</strong> — Maharashtra Scholarship Guidance Platform.</p>
+<p style="font-size:11px;color:#d1d5db;margin:0;">&#x1F4CD; Maharashtra, India &nbsp;&bull;&nbsp; &copy; 2026 ScholarSetu</p></td></tr>
+</table></td></tr></table></body></html>'''
 
-                            <div style="max-width: 600px; margin: auto; background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #eee;">
+            text_body = f"""ScholarSetu — Reset Admin Password
+Hello,
 
-                            <h2 style="color: #333;">Reset Your Password</h2>
-                            <p>Hello,</p>
-                            <p>You requested to reset your password for your <strong>ScholarSetu</strong> account.</p>
-                            <p>Click the button below to reset your password:</p>
-                            <div style="text-align: center; margin: 25px 0;">
-                            <a href="{link}" 
-                                style="background-color: #007bff; color: #ffffff; padding: 12px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
-                                Reset Password
-                            </a>
-                            </div>
-                            <p>If the button doesn't work, copy and paste this link into your browser:</p>
-                            <p style="word-break: break-all;">
-                            {link}
-                            </p>
-                            <p style="margin-top: 20px;">
-                            <strong>This link will expire in 15 minutes.</strong>
-                            </p>
-                            <hr style="margin: 20px 0; border: none; border-top: 1px solid #eee;">
-                            <p style="font-size: 12px; color: #888;">
-                            This is an automated email from ScholarSetu. Please do not reply.
-                            </p>
+Reset link: {reset_link}
+Expires in 15 minutes.
+If you didn't request this, please ignore.
+---
+© 2026 ScholarSetu"""
 
-                            </div>
-                            </body>
-                            </html>'''
-
-
-            message=Message(
-                subject="Forgot account password",
-                sender="gudekarnihar96@gmail.com",
-                recipients=[email]
+            message = Message(
+                subject = "Reset Your Admin Password — ScholarSetu",
+                sender = (current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
+                recipients = [email],
+                html = html_body,
+                body = text_body
             )
-
-            message.html=html_body
             mail.send(message)
 
+            _reset_rate_limit[email] = datetime.utcnow()
             return jsonify({"success":True})
 
         db_student= Students.query.filter_by(email=email).first()
 
         if db_student:
+            # Invalidate previous unused tokens for this email
+            old_tokens = PasswordResets.query.filter_by(email=email, is_used=False).all()
+            for old in old_tokens:
+                old.is_used = True
+            db.session.commit()
+
             token=secrets.token_urlsafe(36)
             expires_at=datetime.utcnow() + timedelta(minutes=15)
 
             passwordResets=PasswordResets(
                 email= email,
+                user_type= 'student',
                 token= token,
                 expires_at= expires_at,
                 is_used= False
@@ -320,59 +433,73 @@ def forgot_password():
 
             except Exception as e:
                 db.session.rollback()
-                return jsonify({"success":False})
+                return jsonify({"success": False, "message": "Server error. Please try again."})
 
-            link= url_for('auth.forgot_password', token=token, _external=True)
+            reset_link = url_for('auth.reset_password_page', token=token, _external=True)
 
-            html_body=f'''<!DOCTYPE html>
-                            <html>
-                            <head>
-                            <meta charset="UTF-8">
-                            <title>Reset Password</title>
-                            </head>
-                            <body style="font-family: Arial, sans-serif; background-color: #f6f6f6; padding: 20px;">
+            html_body = f'''<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Reset Password</title></head>
+<body style="margin:0;padding:0;background-color:#f7f4ef;font-family:'Inter',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:#f7f4ef;"><tr><td align="center" style="padding:40px 20px;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="max-width:600px;margin:0 auto;">
+<tr><td style="background:#0A1628;padding:24px 32px;border-radius:16px 16px 0 0;text-align:center;">
+<span style="color:#1DB954;font-size:28px;">&#x1F393;</span>
+<h1 style="margin:8px 0 0 0;font-family:'Outfit','Inter',sans-serif;font-weight:800;font-size:26px;color:#ffffff;">ScholarSetu</h1>
+<p style="margin:4px 0 0 0;font-size:13px;color:rgba(255,255,255,0.6);letter-spacing:0.5px;">STUDENT PASSWORD RESET</p></td></tr>
+<tr><td style="background:#ffffff;padding:40px 32px;border-left:1px solid #e5e2dc;border-right:1px solid #e5e2dc;">
+<p style="font-size:17px;color:#1a1a1a;margin:0 0 6px 0;font-weight:600;">Hello,</p>
+<p style="font-size:15px;color:#6b7280;line-height:1.7;margin:0 0 28px 0;">We received a request to reset the password for your ScholarSetu student account.</p>
+<div style="text-align:center;margin:36px 0;">
+<a href="{reset_link}" style="display:inline-block;background:linear-gradient(135deg,#1DB954,#17a349);color:#ffffff;padding:16px 36px;text-decoration:none;border-radius:10px;font-family:'Outfit','Inter',sans-serif;font-weight:700;font-size:15px;">&#x1F511; Reset My Password</a></div>
+<p style="font-size:13px;color:#9ca3af;text-align:center;margin:0 0 8px 0;">If button doesn't work:</p>
+<p style="font-size:13px;color:#1DB954;text-align:center;word-break:break-all;margin:0 0 24px 0;">{reset_link}</p>
+<div style="background:#fee2e2;border-left:4px solid #ef4444;padding:14px 18px;border-radius:8px;">
+<p style="margin:0;font-size:13px;color:#991b1b;font-weight:500;">&#x26A0;&#xFE0F; This link expires in 15 minutes. If you didn't request this, please ignore this email.</p></div>
+</td></tr>
+<tr><td style="background:#f7f4ef;padding:24px 32px;border:1px solid #e5e2dc;border-top:none;border-radius:0 0 16px 16px;text-align:center;">
+<p style="font-size:11px;color:#9ca3af;margin:0 0 8px 0;">Automated email from <strong>ScholarSetu</strong> — Maharashtra Scholarship Guidance Platform.</p>
+<p style="font-size:11px;color:#d1d5db;margin:0;">&#x1F4CD; Maharashtra, India &nbsp;&bull;&nbsp; &copy; 2026 ScholarSetu</p></td></tr>
+</table></td></tr></table></body></html>'''
 
-                            <div style="max-width: 600px; margin: auto; background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #eee;">
+            text_body = f"""ScholarSetu — Reset Student Password
+Hello,
 
-                            <h2 style="color: #333;">Reset Your Password</h2>
-                            <p>Hello,</p>
-                            <p>You requested to reset your password for your <strong>ScholarSetu</strong> account.</p>
-                            <p>Click the button below to reset your password:</p>
-                            <div style="text-align: center; margin: 25px 0;">
-                            <a href="{link}" 
-                                style="background-color: #007bff; color: #ffffff; padding: 12px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
-                                Reset Password
-                            </a>
-                            </div>
-                            <p>If the button doesn't work, copy and paste this link into your browser:</p>
-                            <p style="word-break: break-all;">
-                            {link}
-                            </p>
-                            <p style="margin-top: 20px;">
-                            <strong>This link will expire in 15 minutes.</strong>
-                            </p>
-                            <hr style="margin: 20px 0; border: none; border-top: 1px solid #eee;">
-                            <p style="font-size: 12px; color: #888;">
-                            This is an automated email from ScholarSetu. Please do not reply.
-                            </p>
+Reset link: {reset_link}
+Expires in 15 minutes.
+If you didn't request this, please ignore.
+---
+© 2026 ScholarSetu"""
 
-                            </div>
-                            </body>
-                            </html>'''
-
-
-            message=Message(
-                subject="Forgot account password",
-                sender="gudekarnihar96@gmail.com",
-                recipients=[email]
+            message = Message(
+                subject = "Reset Your Password — ScholarSetu",
+                sender = (current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
+                recipients = [email],
+                html = html_body,
+                body = text_body
             )
-
-            message.html=html_body
             mail.send(message)
 
+            _reset_rate_limit[email] = datetime.utcnow()
             return jsonify({"success":True})
     
-        return jsonify({"success":False})
+        return jsonify({"success": False, "message": "No account found with this email address."})
+
+
+@auth_bp.route("/reset/<token>", methods=["GET"])
+def reset_password_page(token):
+    db_reset = PasswordResets.query.filter_by(token=token).first()
+
+    if not db_reset:
+        return redirect(url_for('auth.login') + '?error=invalid_reset')
+
+    if db_reset.is_used:
+        return redirect(url_for('auth.login') + '?error=used_reset')
+
+    if datetime.utcnow() > db_reset.expires_at:
+        return redirect(url_for('auth.login') + '?error=expired_reset')
+
+    return render_template("forgot_password.html", valid_token=token)
 
 @auth_bp.route("/reset_password", methods=["POST"])
 def reset_password():
@@ -391,39 +518,31 @@ def reset_password():
             if db_passwordReset.is_used==True:
                 return jsonify({"success":False, "error":"invalid"})
 
-            db_college=College.query.filter_by(admin_email=db_passwordReset.email).first()
+            if db_passwordReset.user_type == 'admin':
+                db_college=College.query.filter_by(admin_email=db_passwordReset.email).first()
+                if db_college:
+                    encrypted_password = generate_password_hash(new_password)
+                    db_college.password = encrypted_password
+                    try:
+                        db_passwordReset.is_used=True
+                        db.session.commit()
+                        return jsonify({"success":True})
+                    except Exception as e:
+                        db.session.rollback()
+                        return jsonify({"success":False})
 
-            if db_college:
-                encrypted_password = generate_password_hash(new_password)
-
-                db_college.password = encrypted_password
-
-                try:
-                    db_passwordReset.is_used=True
-                    db.session.commit()
-
-                    return jsonify({"success":True})
-                
-                except Exception as e:
-                    db.session.rollback()
-                    return jsonify({"success":False})
-
-            db_student=Students.query.filter_by(email=db_passwordReset.email).first()
-
-            if db_student:
-                encrypted_password = generate_password_hash(new_password)
-
-                db_student.password = encrypted_password
-
-                try:
-                    db_passwordReset.is_used=True
-                    db.session.commit()
-
-                    return jsonify({"success":True})
-                
-                except Exception as e:
-                    db.session.rollback()
-                    return jsonify({"success":False})
+            elif db_passwordReset.user_type == 'student':
+                db_student=Students.query.filter_by(email=db_passwordReset.email).first()
+                if db_student:
+                    encrypted_password = generate_password_hash(new_password)
+                    db_student.password = encrypted_password
+                    try:
+                        db_passwordReset.is_used=True
+                        db.session.commit()
+                        return jsonify({"success":True})
+                    except Exception as e:
+                        db.session.rollback()
+                        return jsonify({"success":False})
 
         return jsonify({"success":False})
 
@@ -467,3 +586,22 @@ def verify(token):
         except Exception as e:
             db.session.rollback()
             return jsonify({"success":False})
+
+
+@auth_bp.route("/important-documents")
+def important_documents():
+    if session.get('role') != 'student':
+        return redirect(url_for('auth.login'))
+    return render_template("important_documents.html")
+
+
+@auth_bp.route("/docs/<filename>")
+def serve_doc(filename):
+    if session.get('role') != 'student':
+        return redirect(url_for('auth.login'))
+    if not filename.endswith('.pdf'):
+        abort(400)
+    filepath = os.path.join(current_app.static_folder, 'docs', filename)
+    if not os.path.exists(filepath):
+        abort(404)
+    return send_file(filepath, mimetype='application/pdf')

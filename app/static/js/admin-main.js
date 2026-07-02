@@ -57,3 +57,11 @@ document.addEventListener('DOMContentLoaded', () => {
 const _initHash = location.hash.slice(1);
 const _initId = TAB_BY_LABEL[_initHash] || (TAB_IDS.includes(_initHash) ? _initHash : TAB_IDS[0]);
 switchTab(_initId);
+
+/* -- Bfcache fix: reload page if restored from back/forward cache (extracted from admin_dashboard.html) -- */
+window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+        // page loaded from bfcache -> force reload
+        window.location.reload();
+    }
+});

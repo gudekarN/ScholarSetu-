@@ -23,80 +23,74 @@ function val(id) {
 async function runEligibilityCheck(e) {
     e.preventDefault();
 
-    // Map existing HTML field IDs to backend keys
-    const disabilityRaw = val('elig-disability');          // "none" | "40plus" | ""
-    const incomeRaw = val('elig-income');
-    const yearRaw = val('elig-year');
-    const percentRaw = val('elig-percent');
-    const gapRaw = val('elig-gap');
+    // Full required-field validation
+    const required = {
+        'elig-domicile': 'Domicile',
+        'elig-caste': 'Caste Category',
+        'elig-religion': 'Religion',
+        'elig-gender': 'Gender',
+        'elig-income': 'Annual Family Income',
+        'elig-employment': 'Employment Status',
+        'elig-level': 'Course Level',
+        'elig-type': 'Course Type',
+        'elig-admission': 'Admission Type',
+        'elig-year': 'Year of Study',
+        'elig-applicant': 'Applicant Type',
+    };
+    const missing = [];
+    for (const [id, label] of Object.entries(required)) {
+        if (!val(id)) missing.push(label);
+    }
+    if (missing.length) {
+        const btn = document.getElementById('elig-submit-btn');
+        if (btn) { btn.style.animation = 'none'; btn.offsetHeight; btn.style.animation = 'shake .4s ease'; }
+        showEligToast('Please fill in: ' + missing.join(', '));
+        return;
+    }
 
-    // Convert disability to boolean
-    const disabilityBool = (disabilityRaw === 'true' || disabilityRaw === '40plus');
-
-    // Convert income bracket string to a representative integer (midpoint / threshold)
+    // Income — upper bound of bracket aligned to MahaDBT thresholds
     const incomeMap = {
-        'below1L': 50000,
-        '1to2.5L': 175000,
-        '2.5to6L': 400000,
-        '6to8L': 700000,
-        'above8L': 900000,
+        'below1L': 100000,
+        '1to2.5L': 250000,
+        '2.5to6L': 600000,
+        '6to8L': 800000,
+        'above8L': 99999999,
     };
-    const incomeInt = incomeMap[incomeRaw] ?? 0;
+    const incomeInt = incomeMap[val('elig-income')] ?? 0;
 
-    // Convert percentage bracket to float
-    const percentMap = {
-        'below50': 45,
-        '50to60': 55,
-        '60to75': 67,
-        '75to85': 80,
-        'above85': 90,
-    };
-    const percentFloat = percentMap[percentRaw] ?? 0;
+    // Percentage — exact number input, null if blank
+    const percentRaw = val('elig-percent').trim();
+    const percentVal = percentRaw === '' ? null : parseFloat(percentRaw);
 
-    // Convert gap years string to int
+    // Gap years
     const gapMap = { 'none': 0, '1': 1, '2plus': 2 };
-    const gapInt = gapMap[gapRaw] ?? 0;
+    const gapInt = gapMap[val('elig-gap')] ?? 0;
+
+    // Disability + exact percentage
+    const disabilityYes = (val('elig-disability') === 'yes');
+    const disPctRaw = val('elig-disability-percent').trim();
+    const disPct = disabilityYes ? (disPctRaw === '' ? 40 : parseFloat(disPctRaw)) : 0;
 
     const payload = {
         domicile: val('elig-domicile') === 'mh' ? 'Maharashtra' : 'Outside Maharashtra',
         caste: val('elig-caste'),
         religion: val('elig-religion'),
-        income: incomeInt,
-        course_level: val('elig-level'),        // existing ID: elig-level
-        course_type: val('elig-type'),         // existing ID: elig-type
-        admission_type: val('elig-admission'),    // existing ID: elig-admission
-        year: parseInt(yearRaw, 10) || 1,
-        percentage: percentFloat,
-        gap_years: gapInt,
-        applicant_type: val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),    // existing ID: elig-applicant
-        disability: disabilityBool,
-        disability_percentage: disabilityBool ? 40 : 0,
         gender: val('elig-gender'),
+        income: incomeInt,
         employment_status: val('elig-employment'),
+        course_level: val('elig-level'),
+        course_type: val('elig-type'),
+        admission_type: val('elig-admission'),
+        year: parseInt(val('elig-year'), 10) || 1,
+        percentage: percentVal,
+        gap_years: gapInt,
+        applicant_type: val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
+        disability: disabilityYes,
+        disability_percentage: disPct,
     };
 
-    // Basic required-field guard
-    if (!payload.caste || !payload.income || !payload.course_level) {
-        const miss = [];
-        if (!payload.caste) miss.push('Caste Category');
-        if (!payload.income) miss.push('Annual Family Income');
-        if (!payload.course_level) miss.push('Course Level');
-        const btn = document.getElementById('elig-submit-btn');
-        if (btn) {
-            btn.style.animation = 'none';
-            btn.offsetHeight;
-            btn.style.animation = 'shake .4s ease';
-        }
-        showEligToast('Please fill in: ' + miss.join(', '));
-        return;
-    }
-
-    // Show loading state
     const submitBtn = document.getElementById('elig-submit-btn');
-    if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Checking…';
-    }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Checking…'; }
 
     try {
         const resp = await fetch('/student/check_eligibility', {
@@ -104,17 +98,19 @@ async function runEligibilityCheck(e) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
-        if (!resp.ok) { renderError(); return; }
-        const data = await resp.json();
+        let data = null;
+        try { data = await resp.json(); } catch (_) { data = null; }
+        if (!resp.ok || !data || !data.success) {
+            renderError(data && data.message ? data.message : null);
+            return;
+        }
         renderResults(data);
     } catch (err) {
         renderError();
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Check My Eligibility →`;
+            submitBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Check My Eligibility →`;
         }
     }
 }
@@ -190,14 +186,14 @@ function showResultsPanel() {
     }
 }
 
-function renderError() {
+function renderError(msg) {
     const stack = document.getElementById('elig-cards-stack');
     if (stack) {
         stack.innerHTML = `<div class="elig-error-state" style="
             text-align:center; padding:40px 20px; color:var(--text-light);
             font-size:15px; line-height:1.7;">
             <div style="font-size:36px; margin-bottom:12px;">⚠️</div>
-            <div>Something went wrong. Please try again.</div>
+            <div>${escHtml(msg || 'Something went wrong. Please try again.')}</div>
         </div>`;
     }
     showResultsPanel();
@@ -395,9 +391,9 @@ function buildDocuments(docs) {
 function buildApplyButton(link) {
     if (!link) return '';
     const arrowSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
-    return `<a href="${escHtml(link)}" target="_blank" rel="noopener" class="result-btn-primary" style="display:inline-flex; align-items:center; gap:6px; margin-top:4px; background:linear-gradient(135deg,#f97316,#ea580c); box-shadow:0 3px 10px rgba(234,88,12,.30); font-weight:700;">
-        Apply / View on MahaDBT → ${arrowSvg}
-    </a>`;
+    return `<button onclick="showApplyComingSoon()" class="result-btn-primary" style="display:inline-flex; align-items:center; gap:6px; margin-top:4px; background:linear-gradient(135deg,#f97316,#ea580c); box-shadow:0 3px 10px rgba(234,88,12,.30); font-weight:700; border:none; cursor:pointer;">
+        Guide to Apply on MahaDBT → ${arrowSvg}
+    </button>`;
 }
 
 // ── Full card builder ─────────────────────────────────────────────────────────
@@ -416,7 +412,7 @@ function buildSchemeCard(scheme, schemeMap) {
 
     const accentColor = selection_type === 'merit_based' ? '#a78bfa'
         : selection_type === 'cap_dependent' ? '#60a5fa'
-        : '#22c55e';
+            : '#22c55e';
 
     return `
     <article class="result-card ${cardClass}" id="result-card-${scheme_id}" style="margin-bottom:20px; padding:24px 28px; background:#ffffff; border-radius:14px; border:1.5px solid #e8e0d5; border-left:4px solid ${accentColor}; box-shadow:0 2px 12px rgba(180,140,100,.10),0 1px 3px rgba(0,0,0,.06);">
@@ -503,10 +499,13 @@ function buildIncompatibilityBanners(schemes) {
 
 function resetEligibility() {
     document.getElementById('elig-form').reset();
+
+    const disWrap = document.getElementById('elig-disability-percent-wrap');
+    if (disWrap) disWrap.style.display = 'none';
+
     const resultsEl = document.getElementById('elig-results');
     if (resultsEl) resultsEl.classList.remove('visible');
 
-    // Remove any injected incompatibility banners
     document.querySelectorAll('.incompat-banner').forEach(el => el.remove());
 
     document.getElementById('elig-form-card').style.display = '';
@@ -540,4 +539,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const resetBtn = document.querySelector('.elig-reset-btn');
     if (resetBtn) resetBtn.addEventListener('click', resetEligibility);
+
+    const disSel = document.getElementById('elig-disability');
+    if (disSel) disSel.addEventListener('change', function () {
+        const wrap = document.getElementById('elig-disability-percent-wrap');
+        if (wrap) wrap.style.display = (this.value === 'yes') ? '' : 'none';
+    });
 });

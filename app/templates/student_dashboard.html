@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard — ScholarSetu</title>
@@ -20,20 +21,36 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/student-eligibility.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/student-schemes.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/student-qa.css') }}">
-    <style id="tab-init-style">
-        #tab-home,
-        #tab-dbt-status,
-        #tab-enable-dbt,
-        #tab-eligibility,
-        #tab-apply-guide,
-        #tab-qa,
-        #tab-grievance {
-            opacity: 0;
-        }
-    </style>
+
 </head>
 
 <body>
+
+    <!-- Apply Coming Soon Modal -->
+    <div class="modal-backdrop" id="modal-apply-soon" role="dialog" aria-modal="true" aria-labelledby="apply-soon-title"
+        data-modal-id="modal-apply-soon">
+        <div class="modal-box" style="max-width:420px; text-align:center;">
+            <div class="modal-header" style="justify-content:flex-end;">
+                <button class="modal-close" data-close-modal="modal-apply-soon" aria-label="Close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                        stroke-linecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body" style="text-align:center; padding-top:0;">
+                <div style="font-size:48px; margin-bottom:12px;">&#x1F6A7;</div>
+                <h2 id="apply-soon-title" style="margin-bottom:8px;">Coming Soon</h2>
+                <p style="color:var(--text-light); font-size:14px; line-height:1.6;">
+                    Step-by-step application guides for MahaDBT schemes are currently being prepared.<br><br>
+                    Check back soon &mdash; guides will walk you through the complete application process.
+                </p>
+                <button class="btn-saffron-sm" style="margin-top:20px; cursor:pointer;"
+                    data-close-modal="modal-apply-soon">Got it</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Tricolor bar -->
     <div class="tricolor-bar" aria-hidden="true">
@@ -48,7 +65,7 @@
             <div class="nav-logo-icon">🎓</div>
             <div class="nav-logo-texts">
                 <span class="nav-logo-text">ScholarSetu</span>
-                <span class="nav-logo-sub">Maharashtra Scholarship Gaidance Platform</span>
+                <span class="nav-logo-sub">Maharashtra Scholarship Guidance Platform</span>
             </div>
         </a>
 
@@ -78,7 +95,8 @@
                     </div>
                 </div>
                 <nav class="dropdown-menu">
-                    <a href="#" class="dropdown-item" role="menuitem" id="dd-docs">
+                    <a href="{{ url_for('auth.important_documents') }}" class="dropdown-item" role="menuitem"
+                        id="dd-docs">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                             stroke-linecap="round">
                             <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
@@ -88,6 +106,16 @@
                             <polyline points="10 9 9 9 8 9" />
                         </svg>
                         Important Documents
+                    </a>
+                    <a href="#" class="dropdown-item" role="menuitem" id="dd-declaration">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round">
+                            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="12" y1="12" x2="12" y2="18" />
+                            <polyline points="9 15 12 18 15 15" />
+                        </svg>
+                        Parent Self Declaration Form
                     </a>
                     <a href="{{url_for('main.index')}}" class="dropdown-item" role="menuitem" id="dd-about">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -306,7 +334,8 @@
                     <div class="step-title" id="dbt-status-title">Open NPCI portal at npci.org.in</div>
                 </div>
                 <div class="step-screenshot" aria-label="Step screenshot placeholder">
-                    <img id="dbt-status-screenshot-img" src="" alt="" style="width:100%; border-radius:8px; display:block;">
+                    <img id="dbt-status-screenshot-img" src="" alt=""
+                        style="width:100%; border-radius:8px; display:block;">
                 </div>
                 <div class="step-instruction-wrap">
                     <p class="step-instruction" id="dbt-status-instruction"></p>
@@ -348,7 +377,7 @@
 
             <!-- Method pills -->
             <div class="method-pills" id="enable-dbt-pills" role="tablist" aria-label="Choose method">
-                <button class="method-pill" id="enable-dbt-pill-online" role="tab" aria-selected="false"
+                <button class="method-pill active" id="enable-dbt-pill-online" role="tab" aria-selected="true"
                     data-story-method="online" data-story-id="enable-dbt">🌐 Online Method</button>
             </div>
 
@@ -367,7 +396,8 @@
                     <div class="step-title" id="enable-dbt-title">Visit your nearest bank branch</div>
                 </div>
                 <div class="step-screenshot" aria-label="Step screenshot placeholder">
-                    <img id="enable-dbt-screenshot-img" src="" alt="" style="width:100%; border-radius:8px; display:block;">
+                    <img id="enable-dbt-screenshot-img" src="" alt=""
+                        style="width:100%; border-radius:8px; display:block;">
                 </div>
                 <div class="step-instruction-wrap">
                     <p class="step-instruction" id="enable-dbt-instruction"></p>
@@ -492,9 +522,15 @@
                                 <label class="elig-label" for="elig-disability">Disability Status</label>
                                 <select class="elig-select" id="elig-disability" name="disability">
                                     <option value="">— Select —</option>
-                                    <option value="none">None</option>
-                                    <option value="40plus">40% or more disability (with certificate)</option>
+                                    <option value="no">None</option>
+                                    <option value="yes">Yes — I have a disability certificate</option>
                                 </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-disability-percent-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-disability-percent">Disability Percentage</label>
+                                <input class="elig-select" type="number" id="elig-disability-percent"
+                                    name="disability_percent" min="0" max="100" step="1" placeholder="e.g. 45">
                             </div>
 
                             <div class="elig-field">
@@ -566,14 +602,8 @@
 
                             <div class="elig-field">
                                 <label class="elig-label" for="elig-percent">Previous Year Percentage</label>
-                                <select class="elig-select" id="elig-percent" name="percent">
-                                    <option value="">— Select —</option>
-                                    <option value="below50">Below 50%</option>
-                                    <option value="50to60">50% – 60%</option>
-                                    <option value="60to75">60% – 75%</option>
-                                    <option value="75to85">75% – 85%</option>
-                                    <option value="above85">Above 85%</option>
-                                </select>
+                                <input class="elig-select" type="number" id="elig-percent" name="percent"
+                                    min="0" max="100" step="0.01" placeholder="e.g. 78.5 (leave blank if 1st year)">
                             </div>
 
                             <div class="elig-field">
@@ -619,7 +649,7 @@
                     <div class="elig-results-count" id="elig-results-count">
                         <span>3</span> scholarships match your profile
                     </div>
-                    <button class="elig-reset-btn" class="btn-secondary elig-reset-btn"
+                    <button class="btn-secondary elig-reset-btn"
                         aria-label="Reset form and start over">↺
                         Check Again</button>
                 </div>
@@ -920,7 +950,8 @@
                     <div class="step-title" id="grievance-title">Log in to MahaDBT portal</div>
                 </div>
                 <div class="step-screenshot" aria-label="Step screenshot placeholder">
-                    <img id="grievance-screenshot-img" src="" alt="" style="width:100%; border-radius:8px; display:block;">
+                    <img id="grievance-screenshot-img" src="" alt=""
+                        style="width:100%; border-radius:8px; display:block;">
                 </div>
                 <div class="step-instruction-wrap">
                     <p class="step-instruction" id="grievance-instruction"></p>
@@ -1032,64 +1063,23 @@
             </div>
             <div class="modal-body" style="padding-top:4px;">
                 <p style="font-size:13px; color:var(--text-muted); line-height:1.5;">
-                    Click any document to view a infographic on how to obtain it.
+                    Documents required to apply for this scholarship.
                 </p>
                 <ul class="sdm-checklist" id="sdm-checklist" role="list">
                     <!-- Populated by JS -->
                 </ul>
                 <div style="margin-top:18px;">
-                    <a href="https://mahadbt.maharashtra.gov.in" target="_blank" rel="noopener" class="btn-saffron-sm"
-                        style="display:inline-flex; width:auto; padding:10px 22px;">
-                        Apply on MahaDBT ↗
-                    </a>
+                    <button class="btn-saffron-sm" onclick="showApplyComingSoon()"
+                        style="display:inline-flex; width:auto; padding:10px 22px; cursor:pointer;">
+                        Guide to Apply on MahaDBT ↗
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Modal: Notice 1 -->
-    <div class="modal-backdrop" id="modal-notice-1" role="dialog" aria-modal="true" aria-labelledby="mn1-title"
-        data-modal-id="modal-notice-1">
-        <div class="modal-box">
-            <div class="modal-header">
-                <div class="modal-titles">
-                    <div class="modal-badge-wrap">
-                        <span class="badge badge-deadline">📌 Deadline</span>
-                        <span class="badge badge-pinned">Pinned</span>
-                    </div>
-                    <div class="modal-title" id="mn1-title">MahaDBT Scholarship Application — Last date to apply</div>
-                </div>
-                <button class="modal-close" data-close-modal="modal-notice-1" aria-label="Close notice">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                        stroke-linecap="round">
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Dear Students,</p>
-                <p>This is an important reminder that the <strong>MahaDBT Online Scholarship Application</strong> portal
-                    will
-                    close in <strong>12 days</strong>. All eligible students who have not yet submitted their
-                    application must do
-                    so on priority.</p>
-                <p>Ensure the following documents are ready before applying: Aadhaar Card, Income Certificate (current
-                    year),
-                    Caste Certificate, Bonafide Certificate, Previous year marksheet, and a bank account linked with
-                    Aadhaar (DBT
-                    enabled).</p>
-                <p>Students who miss the deadline will not be eligible for scholarship benefits for the current academic
-                    year
-                    2025–26. No extensions are expected.</p>
-                <p>For assistance, attend the DBT Enabling Camp on <strong>Thursday 10 AM, Room 204</strong> or contact
-                    your
-                    scholarship coordinator.</p>
-                <p style="font-size:12px; color:var(--text-light);">Posted by: College Administration · 18 Mar 2026</p>
-            </div>
-        </div>
-    </div>
-
+    <!-- Modal: Notice -->
+     
     <!-- ══ REPORT MODAL ══ -->
     <div class="modal-backdrop" id="modal-report" role="dialog" aria-modal="true" aria-labelledby="report-modal-title"
         data-modal-id="modal-report">
@@ -1125,7 +1115,6 @@
             </div>
         </div>
     </div>
-
     <script>
         const STUDENT = {
             name: "{{ full_name }}",
@@ -1146,7 +1135,6 @@
         <nav class="footer-links" aria-label="Footer links">
             <a href="#" class="footer-link" id="footer-privacy">Privacy Policy</a>
             <a href="#" class="footer-link" id="footer-terms">Terms of Use</a>
-            <a href="#" class="footer-link" id="footer-contact">Contact</a>
         </nav>
 
         <div class="footer-copy">© 2026 ScholarSetu. Built for Maharashtra students.</div>
@@ -1159,6 +1147,8 @@
     <script src="{{ url_for('static', filename='js/student-modal.js') }}"></script>
     <script src="{{ url_for('static', filename='js/student-notices.js') }}"></script>
     <script src="{{ url_for('static', filename='js/student-story.js') }}"></script>
+
+
     <script src="{{ url_for('static', filename='js/student-eligibility.js') }}"></script>
     <script src="{{ url_for('static', filename='js/student-schemes.js') }}"></script>
     <script src="{{ url_for('static', filename='js/student-qa.js') }}"></script>

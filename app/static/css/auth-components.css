@@ -402,3 +402,48 @@ input.error, select.error {
 input:disabled, select:disabled {
   background: #F0EEE9; color: var(--text-muted); cursor: not-allowed;
 }
+
+/* ── Important Documents page ── */
+.docs-list {
+  display: flex; flex-direction: column;
+  gap: 10px; margin-top: 20px;
+}
+.doc-row {
+  display: flex; align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  gap: 12px;
+}
+.doc-info {
+  display: flex; align-items: center;
+  gap: 10px; flex: 1; min-width: 0;
+}
+.doc-icon { font-size: 18px; flex-shrink: 0; }
+.doc-name {
+  font-size: 13px; font-weight: 500;
+  color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.doc-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-doc {
+  font-size: 12px; font-weight: 600;
+  padding: 6px 14px; border-radius: 6px;
+  text-decoration: none; cursor: pointer;
+  border: none; display: inline-block;
+}
+.btn-view {
+  background: var(--saffron);
+  color: #fff;
+}
+.btn-download {
+  background: transparent;
+  color: var(--saffron);
+  border: 1.5px solid var(--saffron);
+}
+@media (max-width: 480px) {
+  .doc-row { flex-direction: column; align-items: flex-start; }
+  .doc-actions { width: 100%; justify-content: flex-end; }
+}

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Important Documents — ScholarSetu</title>
+  <meta name="description"
+    content="Download step-by-step guides for obtaining scholarship-related documents on ScholarSetu." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&family=Playfair+Display:wght@700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-layout.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-register.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-documents.css') }}">
+
+</head>
+
+<body>
+
+  <!-- Tricolor bar -->
+  <div class="tricolor-bar" aria-hidden="true">
+    <div class="tc-saffron"></div>
+    <div class="tc-white"></div>
+    <div class="tc-green"></div>
+  </div>
+
+  <!-- Ashok Chakra watermark -->
+  <div class="chakra-wrap" aria-hidden="true">
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="100" cy="100" r="98" fill="none" stroke="#0A1628" stroke-width="1.2" />
+      <circle cx="100" cy="100" r="78" fill="none" stroke="#0A1628" stroke-width="1" />
+      <circle cx="100" cy="100" r="8" fill="#0A1628" />
+      <g stroke="#0A1628" stroke-width="1" stroke-linecap="round">
+        <line x1="100" y1="22" x2="100" y2="92" />
+        <line x1="125.2" y1="26.6" x2="112.6" y2="89.2" />
+        <line x1="146.6" y1="40.4" x2="119.9" y2="80.1" />
+        <line x1="160.4" y1="61.4" x2="122" y2="86.8" />
+        <line x1="165" y1="85.8" x2="119.2" y2="97.4" />
+        <line x1="160" y1="111" x2="110.4" y2="104.8" />
+        <line x1="146.2" y1="131.8" x2="107.1" y2="109.6" />
+        <line x1="125.2" y1="145.8" x2="107" y2="116.4" />
+        <line x1="100" y1="152" x2="100" y2="108" />
+        <line x1="74.8" y1="145.8" x2="93" y2="116.4" />
+        <line x1="53.8" y1="131.8" x2="92.9" y2="109.6" />
+        <line x1="40" y1="111" x2="89.6" y2="104.8" />
+        <line x1="35" y1="85.8" x2="80.8" y2="97.4" />
+        <line x1="39.6" y1="61.4" x2="78" y2="86.8" />
+        <line x1="53.4" y1="40.4" x2="80.1" y2="80.1" />
+        <line x1="74.8" y1="26.6" x2="87.4" y2="89.2" />
+        <line x1="112.3" y1="22.8" x2="105.3" y2="91.8" />
+        <line x1="137.7" y1="33.2" x2="115.3" y2="85" />
+        <line x1="155.2" y1="52.1" x2="121.2" y2="83.6" />
+        <line x1="163.4" y1="76.6" x2="119.7" y2="97.4" />
+        <line x1="162" y1="102" x2="118.4" y2="101" />
+        <line x1="152.6" y1="124.5" x2="113.2" y2="107" />
+        <line x1="136.2" y1="141.5" x2="106.8" y2="113.8" />
+        <line x1="113.6" y1="151.2" x2="100.9" y2="119.4" />
+      </g>
+      <g fill="#0A1628">
+        <circle cx="100" cy="20" r="2.5" />
+        <circle cx="125.2" cy="24.8" r="2.5" />
+        <circle cx="146.6" cy="38.2" r="2.5" />
+        <circle cx="160.4" cy="59.2" r="2.5" />
+        <circle cx="165" cy="84" r="2.5" />
+        <circle cx="160.4" cy="108.8" r="2.5" />
+        <circle cx="146.6" cy="130.2" r="2.5" />
+        <circle cx="125.2" cy="144.2" r="2.5" />
+        <circle cx="100" cy="150" r="2.5" />
+        <circle cx="74.8" cy="144.2" r="2.5" />
+        <circle cx="53.4" cy="130.2" r="2.5" />
+        <circle cx="39.6" cy="108.8" r="2.5" />
+        <circle cx="35" cy="84" r="2.5" />
+        <circle cx="39.6" cy="59.2" r="2.5" />
+        <circle cx="53.4" cy="38.2" r="2.5" />
+        <circle cx="74.8" cy="24.8" r="2.5" />
+        <circle cx="112.6" cy="21.2" r="2.5" />
+        <circle cx="137.7" cy="31.4" r="2.5" />
+        <circle cx="155.2" cy="50" r="2.5" />
+        <circle cx="163.4" cy="74.6" r="2.5" />
+        <circle cx="162" cy="100" r="2.5" />
+        <circle cx="152.6" cy="122.8" r="2.5" />
+        <circle cx="136.2" cy="140" r="2.5" />
+        <circle cx="113.6" cy="150" r="2.5" />
+      </g>
+    </svg>
+  </div>
+
+  <div class="page-wrap">
+
+    <!-- Back link -->
+    <a href="{{ url_for('student.dashboard') }}" class="back-link" style="align-self:flex-start;">
+      ← Back to Dashboard
+    </a>
+
+    <!-- Logo block -->
+    <div class="logo-block">
+      <div class="logo-icon-wrap">🎓</div>
+      <span class="logo-text">ScholarSetu</span>
+      <span class="logo-tagline">Maharashtra Scholarship Platform</span>
+    </div>
+
+    <!-- Header band -->
+    <div class="docs-header">
+      <div class="docs-header-left">
+        <div class="docs-header-eyebrow">
+          <span></span>
+          Official Reference Guides
+        </div>
+        <h1>Important Documents</h1>
+        <p>Step-by-step guides for obtaining each scholarship document. Download or view any guide below.</p>
+      </div>
+      <div class="docs-count-badge">
+        <span class="count-num">12</span>
+        <span class="count-label">Documents</span>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <input type="text" id="doc-search" placeholder="Search documents e.g. Income, Caste, Aadhaar…"
+        autocomplete="off" />
+    </div>
+
+    <!-- Document grid -->
+    <div class="docs-grid" id="docs-grid">
+
+      {% set documents = [
+      ("Aadhaar Card", "aadhaar_card.pdf"),
+      ("Income Certificate", "income_certificate.pdf"),
+      ("Caste Certificate", "caste_certificate.pdf"),
+      ("Caste Validity Certificate", "caste_validity_certificate.pdf"),
+      ("Non-Creamy Layer Certificate", "non_creamy_layer_certificate.pdf"),
+      ("Domicile Certificate", "domicile_certificate.pdf"),
+      ("Disability Certificate", "disability_certificate.pdf"),
+      ("Ration Card", "ration_card.pdf"),
+      ("PAN Card", "pan_card.pdf"),
+      ("Registered Labour Certificate", "registered_labour_certificate.pdf"),
+      ("Farmer / Alpabhudharak Certificate", "farmer_alpabhudharak_certificate.pdf"),
+      ("Death Certificate", "death_certificate.pdf"),
+      ] %}
+
+      {% for name, filename in documents %}
+      <div class="doc-card" data-name="{{ name | lower }}">
+        <div class="doc-card-top">
+          <span class="doc-emoji">📄</span>
+          <span class="doc-card-name">{{ name }}</span>
+        </div>
+        <div class="doc-card-actions">
+          <a href="{{ url_for('auth.serve_doc', filename=filename) }}" target="_blank" class="btn-view"
+            id="view-{{ loop.index }}">View</a>
+          <a href="{{ url_for('auth.serve_doc', filename=filename) }}" download="{{ filename }}" class="btn-download"
+            id="download-{{ loop.index }}">Download</a>
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="no-results" id="no-results">
+        <span class="nr-icon">🔍</span>
+        No documents match your search.
+      </div>
+
+    </div><!-- /docs-grid -->
+
+    <!-- Disclaimer -->
+    <p class="docs-disclaimer">
+      <strong>Note:</strong> All guides are for reference purposes only. Document requirements may vary by
+      district office, scholarship scheme, and academic year. Always verify with your college admin or the
+      official <a href="https://mahadbt.maharashtra.gov.in" target="_blank" rel="noopener"
+        style="color:var(--saffron);font-weight:600;text-decoration:none;">MahaDBT portal</a>.
+    </p>
+
+  </div><!-- /page-wrap -->
+
+  <script src="{{ url_for('static', filename='js/auth-documents.js') }}"></script>
+
+
+</body>
+
+</html>
