@@ -9,7 +9,7 @@
 ════════════════════════════ */
 .navbar {
   position: fixed;
-  top: 0;
+  top: 4px;
   left: 0;
   right: 0;
   z-index: 1000;
@@ -103,7 +103,7 @@
   transform: translateY(-50%);
   width: 680px;
   height: 680px;
-  opacity: .028;
+  opacity: .060;
   pointer-events: none;
   z-index: 0;
   border: 2px solid var(--navy);

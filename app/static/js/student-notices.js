@@ -93,8 +93,9 @@ function buildStudentNoticeCard(notice) {
            </div>`
         : '';
 
+    const readClass = notice.is_read ? ' notice-read' : '';
     return `
-        <article class="notice-card notice-${notice.type || 'general'}"
+        <article class="notice-card notice-${notice.type || 'general'}${readClass}"
                  id="notice-dyn-${notice.notice_id}"
                  data-modal="${modalId}"
                  style="cursor:pointer;"
@@ -178,6 +179,8 @@ function wireNoticeCards() {
         card.parentNode.replaceChild(fresh, card);
         fresh.addEventListener('click', function () {
             openModal(this.dataset.modal);
+            const noticeId = this.id.replace('notice-dyn-', '');
+            markNoticeRead(noticeId, this);
         });
     });
 
@@ -208,7 +211,7 @@ async function loadStudentNotices() {
         if (!stack) return;
 
         document.querySelectorAll('.modal-backdrop').forEach(el => {
-            if (el.id !== 'modal-report' && el.id !== 'modal-scheme-docs' && el.id !== 'modal-docs') el.remove();
+            if (el.id !== 'modal-report' && el.id !== 'modal-scheme-docs' && el.id !== 'modal-docs' && el.id !== 'modal-apply-soon') el.remove();
         });
 
         const existingContainer = document.getElementById('dynamic-notice-modals');
@@ -236,6 +239,22 @@ async function loadStudentNotices() {
 
     } catch (err) {
         console.error('Failed to load student notices:', err);
+    }
+}
+
+async function markNoticeRead(noticeId, cardEl) {
+    try {
+        const res = await fetch('/student/mark_notice_read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ notice_id: noticeId })
+        });
+        const data = await res.json();
+        if (data.success && !data.already_read && cardEl) {
+            cardEl.classList.add('notice-read');
+        }
+    } catch (err) {
+        console.error('Failed to mark notice as read:', err);
     }
 }
 

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Superadmin Login — ScholarSetu</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-layout.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-login.css') }}">
+  <style>
+    /* Superadmin accent — deep navy instead of the regular orange */
+    .btn-login {
+      background: linear-gradient(135deg, #0A1628, #1a3a6b);
+    }
+    .btn-login:hover {
+      background: linear-gradient(135deg, #1a3a6b, #0A1628);
+    }
+    .sa-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #FF6B00;
+      background: rgba(255,107,0,0.08);
+      border: 1px solid rgba(255,107,0,0.2);
+      border-radius: 20px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Tricolor bar -->
+  <div class="tricolor-bar">
+    <div class="tc-saffron"></div>
+    <div class="tc-white"></div>
+    <div class="tc-green"></div>
+  </div>
+
+  <!-- Ashok Chakra watermark -->
+  <div class="chakra-wrap" aria-hidden="true">
+    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="100" cy="100" r="98" fill="none" stroke="#0A1628" stroke-width="1.2" />
+      <circle cx="100" cy="100" r="78" fill="none" stroke="#0A1628" stroke-width="1" />
+      <circle cx="100" cy="100" r="8" fill="#0A1628" />
+      <g stroke="#0A1628" stroke-width="1" stroke-linecap="round">
+        <line x1="100" y1="22" x2="100" y2="92" />
+        <line x1="125.2" y1="26.6" x2="112.6" y2="89.2" />
+        <line x1="146.6" y1="40.4" x2="119.9" y2="80.1" />
+        <line x1="160.4" y1="61.4" x2="122" y2="86.8" />
+        <line x1="165" y1="85.8" x2="119.2" y2="97.4" />
+        <line x1="160" y1="111" x2="110.4" y2="104.8" />
+        <line x1="146.2" y1="131.8" x2="107.1" y2="109.6" />
+        <line x1="125.2" y1="145.8" x2="107" y2="116.4" />
+        <line x1="100" y1="152" x2="100" y2="108" />
+        <line x1="74.8" y1="145.8" x2="93" y2="116.4" />
+        <line x1="53.8" y1="131.8" x2="92.9" y2="109.6" />
+        <line x1="40" y1="111" x2="89.6" y2="104.8" />
+        <line x1="35" y1="85.8" x2="80.8" y2="97.4" />
+        <line x1="39.6" y1="61.4" x2="78" y2="86.8" />
+        <line x1="53.4" y1="40.4" x2="80.1" y2="80.1" />
+        <line x1="74.8" y1="26.6" x2="87.4" y2="89.2" />
+        <line x1="112.3" y1="22.8" x2="105.3" y2="91.8" />
+        <line x1="137.7" y1="33.2" x2="115.3" y2="85" />
+        <line x1="155.2" y1="52.1" x2="121.2" y2="83.6" />
+        <line x1="163.4" y1="76.6" x2="119.7" y2="97.4" />
+        <line x1="162" y1="102" x2="118.4" y2="101" />
+        <line x1="152.6" y1="124.5" x2="113.2" y2="107" />
+        <line x1="136.2" y1="141.5" x2="106.8" y2="113.8" />
+        <line x1="113.6" y1="151.2" x2="100.9" y2="119.4" />
+      </g>
+      <g fill="#0A1628">
+        <circle cx="100" cy="20" r="2.5" />
+        <circle cx="125.2" cy="24.8" r="2.5" />
+        <circle cx="146.6" cy="38.2" r="2.5" />
+        <circle cx="160.4" cy="59.2" r="2.5" />
+        <circle cx="165" cy="84" r="2.5" />
+        <circle cx="160.4" cy="108.8" r="2.5" />
+        <circle cx="146.6" cy="130.2" r="2.5" />
+        <circle cx="125.2" cy="144.2" r="2.5" />
+        <circle cx="100" cy="150" r="2.5" />
+        <circle cx="74.8" cy="144.2" r="2.5" />
+        <circle cx="53.4" cy="130.2" r="2.5" />
+        <circle cx="39.6" cy="108.8" r="2.5" />
+        <circle cx="35" cy="84" r="2.5" />
+        <circle cx="39.6" cy="59.2" r="2.5" />
+        <circle cx="53.4" cy="38.2" r="2.5" />
+        <circle cx="74.8" cy="24.8" r="2.5" />
+        <circle cx="112.6" cy="21.2" r="2.5" />
+        <circle cx="137.7" cy="31.4" r="2.5" />
+        <circle cx="155.2" cy="50" r="2.5" />
+        <circle cx="163.4" cy="74.6" r="2.5" />
+        <circle cx="162" cy="100" r="2.5" />
+        <circle cx="152.6" cy="122.8" r="2.5" />
+        <circle cx="136.2" cy="140" r="2.5" />
+        <circle cx="113.6" cy="150" r="2.5" />
+      </g>
+    </svg>
+  </div>
+
+  <div class="page-wrap">
+
+    <!-- Logo -->
+    <div class="logo-block">
+      <div class="logo-icon-wrap">🎓</div>
+      <span class="logo-text">ScholarSetu</span>
+      <span class="logo-tagline">Maharashtra Scholarship Guidance Platform</span>
+    </div>
+
+    <!-- Card -->
+    <div class="card">
+      <div class="card-body">
+
+        <!-- Error alert -->
+        <div class="error-alert" id="error-alert" role="alert" aria-live="polite">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span class="error-alert-text">Invalid credentials. Please try again.</span>
+          <button class="error-dismiss" onclick="hideError()" aria-label="Dismiss error">×</button>
+        </div>
+
+        <!-- Form head -->
+        <div class="form-head">
+          <div class="sa-badge">🔐 Restricted Access</div>
+          <h1>Superadmin Login</h1>
+          <p>This portal is for authorised ScholarSetu administrators only.</p>
+        </div>
+
+        <!-- Server-side error banner (shown when ?error=1 is in URL) -->
+        <div id="sa-error-msg" style="display:none;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+            ⚠️ Invalid credentials. Access denied.
+        </div>
+
+        <!-- Login form — POSTs to auth.login with role=superadmin hidden -->
+        <form action="{{ url_for('auth.login') }}" method="post" id="form-superadmin" novalidate
+          onsubmit="handleSALogin(event)">
+          <div class="form-group">
+            <label for="sa-email">Email address</label>
+            <input type="email" id="sa-email" name="email" placeholder="superadmin@scholarsetu.in"
+              autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="sa-password">Password</label>
+            <div class="pw-wrap">
+              <input type="password" id="sa-password" name="password" placeholder="Enter your password"
+                autocomplete="current-password" />
+              <input type="hidden" name="role" value="superadmin" />
+              <button type="button" class="toggle-pw" onclick="togglePw('sa-password', this)"
+                aria-label="Toggle password visibility">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn-login" id="btn-sa-login">
+            Login to Control Panel
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </form>
+
+      </div><!-- /card-body -->
+    </div><!-- /card -->
+
+    <p class="disclaimer">
+      Unauthorised access to this page is prohibited and may be subject to legal action.
+    </p>
+
+  </div><!-- /page-wrap -->
+
+  <script src="{{ url_for('static', filename='js/auth-login.js') }}"></script>
+  <script>
+    // Superadmin-specific submit handler — validates fields then lets form POST naturally
+    window.handleSALogin = function (e) {
+      const emailEl = document.getElementById('sa-email');
+      const pwEl    = document.getElementById('sa-password');
+      [emailEl, pwEl].forEach(el => el.classList.remove('field-error'));
+
+      let hasError = false;
+      if (!emailEl.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailEl.value.trim())) {
+        emailEl.classList.add('field-error');
+        hasError = true;
+      }
+      if (!pwEl.value) {
+        pwEl.classList.add('field-error');
+        hasError = true;
+      }
+      if (hasError) {
+        e.preventDefault();
+        window.showError();
+      }
+    };
+
+    // Wire up field-error clearing on input
+    ['sa-email', 'sa-password'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', function () { this.classList.remove('field-error'); });
+    });
+  </script>
+
+  <script>
+    // Show server-side error banner when redirected back with ?error=1
+    const _saParams = new URLSearchParams(window.location.search);
+    if (_saParams.get('error') === '1') {
+      const errEl = document.getElementById('sa-error-msg');
+      if (errEl) errEl.style.display = 'block';
+    }
+  </script>
+
+</body>
+</html>

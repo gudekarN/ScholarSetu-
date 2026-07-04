@@ -12,6 +12,7 @@ class College(db.Model):
     college_type= db.Column(db.String(200), nullable=False)
     admin_email= db.Column(db.String(200), nullable=False)
     admin_phone= db.Column(db.String(15), nullable=False)
+    admin_name = db.Column(db.String(200), nullable=False)
     password=db.Column(db.String(200), nullable=False)
     status=db.Column(db.Boolean, nullable=False, default=False)
     created_at=db.Column(db.DateTime, default=datetime.utcnow)
@@ -107,11 +108,12 @@ class EmailVerifications(db.Model):
     is_used= db.Column(db.Boolean, nullable=False, default=False)
 
 class PasswordResets(db.Model):
-    __tablename__="passwordResets"
+    __tablename__="password_resets"
 
     reset_id= db.Column(db.Integer, primary_key=True)
-    email= db.Column(db.Integer, nullable=False)
-    token= db.Column(db.String, unique=True, nullable=False)
+    email= db.Column(db.String(200), nullable=False)
+    user_type = db.Column(db.String(20), nullable=False)  # 'admin' or 'student'
+    token= db.Column(db.String(200), unique=True, nullable=False)
     expires_at= db.Column(db.DateTime)
     is_used= db.Column(db.Boolean, nullable=False, default=False)
     created_at= db.Column(db.DateTime, default=datetime.utcnow)
@@ -148,3 +150,12 @@ class QueryReplies(db.Model):
     is_admin= db.Column(db.Boolean, nullable=False, default=False)
     reply_text=  db.Column(db.Text, nullable=False)
     replied_at= db.Column(db.DateTime, default=datetime.utcnow) 
+
+class NoticeReads(db.Model):
+    __tablename__ = "notice_reads"
+    __table_args__ = (db.UniqueConstraint('notice_id', 'student_id'),)
+
+    read_id = db.Column(db.Integer, primary_key=True)
+    notice_id = db.Column(db.Integer, db.ForeignKey('notices.notice_id'), nullable=False)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.student_id'), nullable=False)
+    read_at = db.Column(db.DateTime, default=datetime.utcnow)

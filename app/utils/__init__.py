@@ -15,79 +15,106 @@ def check_eligibility(inputs, scholarships):
     eligible = []
 
     for scholarship in scholarships:
-        elig = scholarship["eligibility"]
+        elig = scholarship.get("eligibility", {})
 
-        # Check 1 — Domicile
-        if not elig["domicile"] or inputs.get("domicile") == elig["domicile"]:
-            pass
-        else:
+        # 1 — Domicile
+        dom = elig.get("domicile")
+        if dom and inputs.get("domicile") != dom:
             continue
 
-        # Check 2 — Caste
-        if elig["caste_categories"] and inputs.get("caste") not in elig["caste_categories"]:
+        # 2 — Caste
+        castes = elig.get("caste_categories")
+        if castes and inputs.get("caste") not in castes:
             continue
 
-        # Check 3 — Religion
-        if elig["religion"] and inputs.get("religion") not in elig["religion"]:
+        # 3 — Religion
+        rel = elig.get("religion")
+        if rel and inputs.get("religion") not in rel:
             continue
 
-        # Check 4 — Gender
-        if elig["gender"] and inputs.get("gender") not in elig["gender"]:
+        # 4 — Gender
+        gen = elig.get("gender")
+        if gen and inputs.get("gender") not in gen:
             continue
 
-        # Check 8 — Admission Type
-        if not elig["admission_types"] or inputs.get("admission_type") in elig["admission_types"] or ("Regular" in elig["admission_types"] and inputs.get("admission_type") == "CAP"):
-            pass
-        else:
+        # 5 — Course Level
+        levels = elig.get("course_levels")
+        if levels and inputs.get("course_level") not in levels:
             continue
 
-        # Check 5 — Income
+        # 6 — Course Type
+        ctypes = elig.get("course_types")
+        if ctypes and inputs.get("course_type") not in ctypes:
+            continue
+
+        # 7 — Applicant Type ("Student" acts as wildcard — matches any applicant type)
+        atypes = elig.get("applicant_types")
+        if atypes and "Student" not in atypes and inputs.get("applicant_type") not in atypes:
+            continue
+
+        # 8 — Admission Type (CAP treated as subset of Regular)
+        adm = elig.get("admission_types")
+        if adm:
+            user_adm = inputs.get("admission_type")
+            if not (user_adm in adm or ("Regular" in adm and user_adm == "CAP")):
+                continue
+
+        # 9 — Income
         ic = elig.get("income_criteria")
         if ic:
-            if ic.get("max") is not None and inputs.get("income", 0) > ic["max"]:
+            user_income = inputs.get("income", 0)
+            if ic.get("max") is not None and user_income > ic["max"]:
                 continue
-            if ic.get("min") is not None and inputs.get("income", 0) < ic["min"]:
+            if ic.get("min") is not None and user_income < ic["min"]:
                 continue
         if elig.get("income_slabs") and inputs.get("income", 0) > 800000:
             continue
 
-        # Check 9 — Disability
-        if elig["disability_required"]:
-            if not inputs.get("disability") or inputs.get("disability_percentage", 0) < 40:
+        # 10 — Disability
+        if elig.get("disability_required"):
+            if not inputs.get("disability"):
+                continue
+            min_dis = elig.get("minimum_disability_percentage")
+            user_dis = inputs.get("disability_percentage", 0)
+            if min_dis is not None and user_dis < min_dis:
+                continue
+            elif min_dis is None and user_dis < 40:
                 continue
 
-        # Check 10 — Employment
-        if elig["employment_required"] is not None:
+        # 11 — Employment
+        if elig.get("employment_required") is not None:
             if inputs.get("employment_status") != "Unemployed":
                 continue
 
-        # Check 11 — Percentage
-        min_pct = elig["min_previous_percentage"]
+        # 12 — Percentage
+        min_pct = elig.get("min_previous_percentage")
         if min_pct is not None and min_pct > 0:
-            if inputs.get("percentage") is None or inputs.get("percentage") < min_pct:
+            user_pct = inputs.get("percentage")
+            if user_pct is None or user_pct < min_pct:
                 continue
 
-        # Check 12 — Gap Years
-        max_gap = elig["max_gap_years"]
+        # 13 — Gap Years
+        max_gap = elig.get("max_gap_years")
         if max_gap is not None:
-            if inputs.get("gap_years") is None or inputs.get("gap_years") > max_gap:
+            user_gap = inputs.get("gap_years")
+            if user_gap is None or user_gap > max_gap:
                 continue
 
         eligible.append({
-            "scheme_id": scholarship["scheme_id"],
-            "name": scholarship["name"],
-            "department": scholarship["department"],
-            "category": scholarship["category"],
-            "category_label": scholarship["category_label"],
-            "selection_type": scholarship["selection_type"],
-            "benefits": scholarship["benefits"],
-            "seat_quota": scholarship["seat_quota"],
-            "additional_conditions": scholarship["eligibility"]["additional_conditions"],
-            "incompatible_with": scholarship["incompatible_with"],
-            "compatible_with": scholarship["compatible_with"],
-            "dependent_on": scholarship["dependent_on"],
-            "documents_required": scholarship["documents_required"],
-            "official_link": scholarship["official_link"]
+            "scheme_id":             scholarship.get("scheme_id"),
+            "name":                  scholarship.get("name"),
+            "department":            scholarship.get("department"),
+            "category":              scholarship.get("category"),
+            "category_label":        scholarship.get("category_label"),
+            "selection_type":        scholarship.get("selection_type"),
+            "benefits":              scholarship.get("benefits"),
+            "seat_quota":            scholarship.get("seat_quota"),
+            "additional_conditions": elig.get("additional_conditions"),
+            "incompatible_with":     scholarship.get("incompatible_with"),
+            "compatible_with":       scholarship.get("compatible_with"),
+            "dependent_on":          scholarship.get("dependent_on"),
+            "documents_required":    scholarship.get("documents_required"),
+            "official_link":         scholarship.get("official_link"),
         })
 
     return eligible

@@ -41,3 +41,11 @@ migrations/versions/
 # Temporary files
 *.swp
 *.tmp
+
+# Added missing requirements
+.env.local
+.venv/
+*.sqlite
+*.pyc
+*.pyo
+migrations/versions/*.pyc

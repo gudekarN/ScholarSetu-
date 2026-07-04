@@ -2,7 +2,7 @@ import json
 import os
 from flask import jsonify
 from datetime import datetime
-from app.models import Students, Notices, College, Queries, QueryReplies, StoryImages, StepReports
+from app.models import Students, Notices, College, Queries, QueryReplies, StoryImages, StepReports, NoticeReads
 from app.extensions import db
 from flask import abort
 from flask import make_response
@@ -14,6 +14,7 @@ from flask import redirect
 from flask import url_for
 from app.utils import check_eligibility
 
+
 student_bp=Blueprint('student', __name__, url_prefix="/student")
 
 @student_bp.route("/dashboard")
@@ -23,6 +24,9 @@ def dashboard():
         return redirect(url_for('auth.login'))
 
     db_student = Students.query.filter_by(student_id=session["user_id"]).first()
+    if not db_student:
+        session.clear()
+        return redirect(url_for('auth.login'))
 
     name = db_student.full_name.strip().split()
 
@@ -34,6 +38,12 @@ def dashboard():
     full_name=db_student.full_name
     prn=db_student.prn
     db_college=College.query.filter_by(college_id=db_student.college_id).first()
+    if not db_college:
+        session.clear()
+        return redirect(url_for('auth.login'))
+    if not db_college.status:
+        session.clear()
+        return redirect(url_for('auth.login') + '?error=college_inactive')
     college_name=db_college.college_name
 
 
@@ -58,13 +68,19 @@ def get_notices():
         data=[]
 
         for notice in notices:
+            is_read = NoticeReads.query.filter_by(
+                notice_id=notice.notice_id,
+                student_id=session["user_id"]
+            ).first() is not None
+
             data.append({
                 "notice_id": notice.notice_id,
                 "title": notice.title,
                 "content": notice.content,
                 "type": notice.type,
                 "deadline_date": str(notice.deadline_date) if notice.deadline_date else None,
-                "posted_at": notice.posted_at.strftime("%d %b %Y") if notice.posted_at else None
+                "posted_at": notice.posted_at.strftime("%d %b %Y") if notice.posted_at else None,
+                "is_read": is_read
             })
 
         return jsonify({"success": True, "notices": data})
@@ -120,7 +136,10 @@ def post_question():
     question_text=data.get("question_text")
 
     if not question_text or len(question_text.strip()) < 20:
-        return jsonify({"success":False, "error":"Enter minimum 20 charaters"})
+        return jsonify({"success": False, "message": "Question must be at least 20 characters"})
+
+    if len(question_text.strip()) > 500:
+        return jsonify({"success": False, "message": "Question cannot exceed 500 characters"})
 
     db_student=Students.query.filter_by(student_id=session["user_id"]).first()
 
@@ -155,24 +174,35 @@ def post_reply():
     reply_text=data.get("reply_text")
 
     if not reply_text or len(reply_text.strip()) < 3:
-        return jsonify({"success": False})
+        return jsonify({"success": False, "message": "Reply must be at least 3 characters"})
 
-    queryReplay=QueryReplies(
+    if len(reply_text.strip()) > 1000:
+        return jsonify({"success": False, "message": "Reply cannot exceed 1000 characters"})
+
+    # Verify query exists and belongs to student's college (cross-college protection)
+    db_student = Students.query.filter_by(student_id=session["user_id"]).first()
+    if not db_student:
+        return jsonify({"success": False, "message": "Student not found"})
+
+    query = Queries.query.filter_by(query_id=query_id, college_id=db_student.college_id).first()
+    if not query:
+        return jsonify({"success": False, "message": "Query not found or access denied"})
+
+    queryReply=QueryReplies(
         query_id=query_id,
         responder_id=session['user_id'], 
         is_admin=False, 
-        reply_text=reply_text
+        reply_text=reply_text.strip()
     )
 
     try:
-        db.session.add(queryReplay)
+        db.session.add(queryReply)
         db.session.commit()
-
         return jsonify({"success": True})
 
     except Exception as e:
         db.session.rollback()
-        return jsonify({"success": False})
+        return jsonify({"success": False, "message": "Server error"})
 
 
 @student_bp.route('/check_eligibility', methods=['POST'])
@@ -182,13 +212,72 @@ def check_eligibility_route():
 
     data = request.get_json()
 
+    # Course code → (course_level, course_type) mapping
+    COURSE_MAP = {
+        # School
+        'School-11-12':    ('School', None),
+        # UG - Technical
+        'UG-BE-BTech':     ('UG', 'Technical'),
+        'UG-BArch':        ('UG', 'Technical'),
+        'UG-BPharm':       ('UG', 'Technical'),
+        'UG-BCA':          ('UG', 'Technical'),
+        'UG-BBA':          ('UG', 'Technical'),
+        # UG - Professional
+        'UG-MBBS':         ('UG', 'Professional'),
+        'UG-BDS':          ('UG', 'Professional'),
+        'UG-BAMS':         ('UG', 'Professional'),
+        'UG-BHMS':         ('UG', 'Professional'),
+        'UG-BUMS':         ('UG', 'Professional'),
+        'UG-BPT':          ('UG', 'Professional'),
+        'UG-BSc-Nursing':  ('UG', 'Professional'),
+        'UG-BSc-Agri':     ('UG', 'Professional'),
+        'UG-LLB':          ('UG', 'Professional'),
+        'UG-BEd':          ('UG', 'Professional'),
+        'UG-Other-Prof':   ('UG', 'Professional'),
+        # UG - Non-Professional
+        'UG-BA':           ('UG', 'Non-Professional'),
+        'UG-BCom':         ('UG', 'Non-Professional'),
+        'UG-BSc':          ('UG', 'Non-Professional'),
+        'UG-BFA':          ('UG', 'Non-Professional'),
+        'UG-BJMC':         ('UG', 'Non-Professional'),
+        'UG-Other-NonProf':('UG', 'Non-Professional'),
+        # PG - Technical
+        'PG-ME-MTech':     ('PG', 'Technical'),
+        'PG-MPharm':       ('PG', 'Technical'),
+        'PG-MCA':          ('PG', 'Technical'),
+        'PG-MBA':          ('PG', 'Technical'),
+        # PG - Professional
+        'PG-MD-MS':        ('PG', 'Professional'),
+        'PG-LLM':          ('PG', 'Professional'),
+        'PG-Other-Prof':   ('PG', 'Professional'),
+        # PG - Non-Professional
+        'PG-MA':           ('PG', 'Non-Professional'),
+        'PG-MCom':         ('PG', 'Non-Professional'),
+        'PG-MSc':          ('PG', 'Non-Professional'),
+        'PG-Other-NonProf':('PG', 'Non-Professional'),
+        # Diploma
+        'Diploma-Engg':    ('Diploma', 'Technical'),
+        'Diploma-Pharm':   ('Diploma', 'Technical'),
+        'Diploma-Hotel':   ('Diploma', 'Technical'),
+        'Diploma-Other':   ('Diploma', 'Technical'),
+        # ITI
+        'ITI':             ('ITI', 'Vocational'),
+        # PhD
+        'PhD-Tech':        ('PhD', 'Technical'),
+        'PhD-Prof':        ('PhD', 'Professional'),
+        'PhD-NonProf':     ('PhD', 'Non-Professional'),
+    }
+
+    course_code = data.get("course")
+    course_level, course_type = COURSE_MAP.get(course_code, (None, None))
+
     inputs = {
         "domicile":              data.get("domicile"),
         "caste":                 data.get("caste"),
         "religion":              data.get("religion"),
         "income":                data.get("income"),
-        "course_level":          data.get("course_level"),
-        "course_type":           data.get("course_type"),
+        "course_level":          course_level,
+        "course_type":           course_type,
         "admission_type":        data.get("admission_type"),
         "year":                  data.get("year"),
         "percentage":            data.get("percentage"),
@@ -252,6 +341,37 @@ def report_step():
         db.session.add(report)
         db.session.commit()
         return jsonify({"success": True})
+    except Exception:
+        db.session.rollback()
+        return jsonify({"success": False})
+
+@student_bp.route("/mark_notice_read", methods=["POST"])
+def mark_notice_read():
+    if 'user_id' not in session or session.get('role') != 'student':
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    data = request.get_json()
+    notice_id = data.get('notice_id')
+
+    if not notice_id:
+        return jsonify({"success": False, "message": "Missing notice_id"})
+
+    existing = NoticeReads.query.filter_by(
+        notice_id=notice_id,
+        student_id=session['user_id']
+    ).first()
+
+    if existing:
+        return jsonify({"success": True, "already_read": True})
+
+    try:
+        read_record = NoticeReads(
+            notice_id=notice_id,
+            student_id=session['user_id']
+        )
+        db.session.add(read_record)
+        db.session.commit()
+        return jsonify({"success": True, "already_read": False})
     except Exception:
         db.session.rollback()
         return jsonify({"success": False})

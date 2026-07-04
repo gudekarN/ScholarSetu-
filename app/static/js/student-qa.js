@@ -2,6 +2,18 @@
 // student-qa.js — Community Q&A (Tab 6) interactions
 // ─────────────────────────────────────────
 
+if (typeof escHtml !== 'function') {
+    window.escHtml = function(s) {
+        if (s == null) return '';
+        return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
+}
+
 // ── Char counter & post button enable/disable ──
 function qaHandleInput() {
     const ta = document.getElementById('qa-textarea');
@@ -18,7 +30,7 @@ function qaHandleInput() {
 
 // ── Post question — real fetch ──
 function qaPostQuestion() {
-    const ta  = document.getElementById('qa-textarea');
+    const ta = document.getElementById('qa-textarea');
     const suc = document.getElementById('qa-post-success');
     const btn = document.getElementById('qa-post-btn');
     const text = ta.value.trim();
@@ -32,20 +44,21 @@ function qaPostQuestion() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question_text: text })
     })
-    .then(r => r.json())
-    .then(data => {
-        if (!data.success) {
-            btn.disabled = false;
-            return;
-        }
-        ta.value = '';
-        document.getElementById('qa-char-counter').textContent = '0 / 500';
-        document.getElementById('qa-char-counter').classList.remove('warn', 'over');
-        suc.classList.add('show');
-        setTimeout(() => suc.classList.remove('show'), 4000);
-        loadQuestions();
-    })
-    .catch(() => { btn.disabled = false; });
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                btn.disabled = false;
+                if (data.message) alert('⚠️ ' + data.message);
+                return;
+            }
+            ta.value = '';
+            document.getElementById('qa-char-counter').textContent = '0 / 500';
+            document.getElementById('qa-char-counter').classList.remove('warn', 'over');
+            suc.classList.add('show');
+            setTimeout(() => suc.classList.remove('show'), 4000);
+            loadQuestions();
+        })
+        .catch(() => { btn.disabled = false; });
 }
 
 // ── Live search filter on feed ──
@@ -91,25 +104,7 @@ function qaSetSort(sort) {
     qaFilterFeed();
 }
 
-// ── Toggle full thread ──
-function qaToggleThread(cardId) {
-    const thread = document.getElementById(cardId + '-thread');
-    const btn = document.getElementById(cardId + '-replies-btn');
-    const isOpen = thread.style.display !== 'none';
-    thread.style.display = isOpen ? 'none' : 'block';
-    btn.setAttribute('aria-expanded', String(!isOpen));
-    btn.textContent = isOpen ? '💬 2 replies · View thread' : '💬 2 replies · Hide thread';
-}
 
-// ── Toggle peer reply ──
-function qaTogglePeerReply(cardId) {
-    const reply = document.getElementById(cardId + '-peer-reply');
-    const btn = document.getElementById(cardId + '-view-btn');
-    const isOpen = reply.classList.contains('visible');
-    reply.classList.toggle('visible', !isOpen);
-    btn.setAttribute('aria-expanded', String(!isOpen));
-    btn.textContent = isOpen ? '👁 View 1 peer reply' : '👁 Hide peer reply';
-}
 
 // ── Toggle inline reply box ──
 function qaToggleReplyBox(cardId) {
@@ -140,19 +135,22 @@ function qaSubmitReply(cardId) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query_id: queryId, reply_text: ta.value.trim() })
     })
-    .then(r => r.json())
-    .then(data => {
-        if (!data.success) return;
-        const t = document.createElement('div');
-        t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:11px 22px;border-radius:10px;font-size:13.5px;font-weight:600;z-index:9999;box-shadow:0 6px 22px rgba(19,136,8,.3);white-space:nowrap;animation:fadeUp .25s ease;';
-        t.textContent = '✅ Reply posted!';
-        document.body.appendChild(t);
-        setTimeout(() => t.remove(), 3000);
-        ta.value = '';
-        qaCloseReplyBox(cardId);
-        loadQuestions();
-    })
-    .catch(() => {});
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                if (data.message) alert('⚠️ ' + data.message);
+                return;
+            }
+            const t = document.createElement('div');
+            t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:11px 22px;border-radius:10px;font-size:13.5px;font-weight:600;z-index:9999;box-shadow:0 6px 22px rgba(19,136,8,.3);white-space:nowrap;animation:fadeUp .25s ease;';
+            t.textContent = '✅ Reply posted!';
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 3000);
+            ta.value = '';
+            qaCloseReplyBox(cardId);
+            loadQuestions();
+        })
+        .catch(() => { });
 }
 
 // ── Build a single question card from data ──
@@ -167,8 +165,8 @@ function buildQaCard(q) {
 
     const stripClass = { admin: 'strip-admin', peer: 'strip-peer', unanswered: 'strip-await' }[type];
     const badgeHtml = {
-        admin:      `<span class="qa-status-badge status-admin">✍️ Admin Replied</span>`,
-        peer:       `<span class="qa-status-badge status-peer">👤 Peer Reply</span>`,
+        admin: `<span class="qa-status-badge status-admin">✍️ Admin Replied</span>`,
+        peer: `<span class="qa-status-badge status-peer">👤 Peer Reply</span>`,
         unanswered: `<span class="qa-status-badge status-await">⏳ Awaiting Answer</span>`
     }[type];
 

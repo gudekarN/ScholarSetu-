@@ -61,8 +61,23 @@ window.handleLogin = function (e, type) {
 
 document.addEventListener('DOMContentLoaded', function () {
 
-  if (new URLSearchParams(window.location.search).get('error')) {
-      window.showError();
+  const errorParam = new URLSearchParams(window.location.search).get('error');
+  
+  const errorMessages = {
+    'invalid_reset': '⚠️ Invalid reset link. Please request a new one.',
+    'used_reset': '⚠️ This reset link has already been used.',
+    'expired_reset': '⏰ This reset link has expired. Please request a new one.',
+    'pending': 'Your account is pending activation. Please contact your college admin.',
+    'college_inactive': '⚠️ Your college is currently deactivated. Please contact your administrator.'
+  };
+
+  if (errorParam) {
+    if (errorMessages[errorParam]) {
+      document.querySelector('.error-alert-text').textContent = errorMessages[errorParam];
+    } else {
+      document.querySelector('.error-alert-text').textContent = 'Invalid email or password. Please try again.';
+    }
+    window.showError();
   }
 
   ['s-email', 's-password', 'a-email', 'a-password'].forEach(id => {

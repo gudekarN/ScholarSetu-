@@ -1,19 +1,19 @@
 // ─────────────────────────────────────────────
 //  1. UI interactions
 // ─────────────────────────────────────────────
-const EYE_OPEN  = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+const EYE_OPEN = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
 const EYE_CLOSE = '<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
 
 window.togglePw = function (id, btn) {
-    const inp  = document.getElementById(id);
+    const inp = document.getElementById(id);
     const show = inp.type === 'password';
-    inp.type   = show ? 'text' : 'password';
+    inp.type = show ? 'text' : 'password';
     btn.querySelector('svg').innerHTML = show ? EYE_CLOSE : EYE_OPEN;
     btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 };
 
 window.showPrnWarning = function (message) {
-    const w    = document.getElementById('prn-warning');
+    const w = document.getElementById('prn-warning');
     const text = document.querySelector('.prn-warning-text');
     if (text && message) text.textContent = message;
     w.classList.remove('show');
@@ -46,9 +46,18 @@ document.addEventListener('DOMContentLoaded', function () {
     REQUIRED_FIELDS.forEach(function (id) {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('input',  function () { this.classList.remove('field-error'); });
+        el.addEventListener('input', function () { this.classList.remove('field-error'); });
         el.addEventListener('change', function () { this.classList.remove('field-error'); });
     });
+
+    const contactEl = document.getElementById('contact');
+    if (contactEl) {
+        contactEl.addEventListener('input', function () {
+            let v = this.value.replace(/\D/g, '').slice(0, 10);
+            if (v.length > 5) v = v.slice(0, 5) + ' ' + v.slice(5);
+            this.value = v;
+        });
+    }
 });
 
 function validate() {
@@ -56,32 +65,33 @@ function validate() {
     var valid = true;
 
     var fullName = document.getElementById('full-name').value.trim();
-    var email    = document.getElementById('email').value.trim();
+    var email = document.getElementById('email').value.trim();
     var password = document.getElementById('password').value;
-    var confirm  = document.getElementById('confirm-password').value;
-    var prn      = document.getElementById('prn').value.trim();
-    var contact  = document.getElementById('contact').value.trim();
-    var dept     = document.getElementById('department').value;
-    var year     = document.getElementById('year').value;
+    var confirm = document.getElementById('confirm-password').value;
+    var prn = document.getElementById('prn').value.trim();
+    var contact = document.getElementById('contact').value.trim();
+    var dept = document.getElementById('department').value;
+    var year = document.getElementById('year').value;
 
-    if (!fullName || fullName.length < 2)                                            { setFieldError('full-name', true);        valid = false; }
-    if (!email    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))                     { setFieldError('email', true);            valid = false; }
-    if (!password || password.length < 8)                                            { setFieldError('password', true);         valid = false; }
-    if (!confirm  || confirm !== password)                                           { setFieldError('confirm-password', true); valid = false; }
-    if (!prn      || !/^\d{10,16}$/.test(prn))                                      { setFieldError('prn', true);              valid = false; }
-    if (!contact  || !/^(\+91[\s-]?)?\d{10}$/.test(contact.replace(/\s/g, '')))     { setFieldError('contact', true);          valid = false; }
-    if (!dept)                                                                        { setFieldError('department', true);       valid = false; }
-    if (!year)                                                                        { setFieldError('year', true);             valid = false; }
+    if (!fullName || fullName.length < 2) { setFieldError('full-name', true); valid = false; }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError('email', true); valid = false; }
+    if (!password || password.length < 8) { setFieldError('password', true); valid = false; }
+    if (!confirm || confirm !== password) { setFieldError('confirm-password', true); valid = false; }
+    if (!prn || !/^\d{10,16}$/.test(prn)) { setFieldError('prn', true); valid = false; }
+    const contactDigits = (contact || '').replace(/\D/g, '');
+    if (contactDigits.length !== 10) { setFieldError('contact', true); valid = false; }
+    if (!dept) { setFieldError('department', true); valid = false; }
+    if (!year) { setFieldError('year', true); valid = false; }
 
     return {
-        valid:    valid,
+        valid: valid,
         fullName: fullName,
-        email:    email,
+        email: email,
         password: password,
-        prn:      prn,
-        contact:  contact,
-        dept:     dept,
-        year:     year
+        prn: prn,
+        contact: contact,
+        dept: dept,
+        year: year
     };
 }
 
@@ -107,17 +117,17 @@ window.handleRegister = async function (e) {
 
     try {
         const response = await fetch('/auth/register_student', {
-            method:  'POST',
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                full_name:      result.fullName,
-                email:          result.email,
-                password:       result.password,
-                prn:            result.prn,
-                contact_number: result.contact,
-                department:     result.dept,
-                year:           result.year,
-                token:          token
+                full_name: result.fullName,
+                email: result.email,
+                password: result.password,
+                prn: result.prn,
+                contact_number: '+91' + (result.contact || '').replace(/\D/g, ''),
+                department: result.dept,
+                year: result.year,
+                token: token
             })
         });
 
@@ -140,7 +150,13 @@ window.handleRegister = async function (e) {
 
         if (data.field === 'email') {
             setFieldError('email', true);
-             window.showPrnWarning(data.message || 'This email is already registered.');
+            alert(data.message || 'This email is already registered. Please use a different email or login.');
+            return;
+        }
+
+        if (data.field === 'contact_number') {
+            setFieldError('contact', true);
+            alert(data.message || 'This contact number is already registered.');
             return;
         }
 
@@ -164,14 +180,14 @@ window.handleRegister = async function (e) {
 //  4. Loading state
 // ─────────────────────────────────────────────
 function setLoading(on) {
-    var btn     = document.getElementById('btn-register');
-    var label   = document.getElementById('btn-label');
-    var arrow   = document.getElementById('btn-arrow');
+    var btn = document.getElementById('btn-register');
+    var label = document.getElementById('btn-label');
+    var arrow = document.getElementById('btn-arrow');
     var spinner = document.getElementById('btn-spinner');
     btn.classList.toggle('loading', on);
-    btn.disabled          = on;
-    label.textContent     = on ? 'Creating account…' : 'Create Account';
-    arrow.style.display   = on ? 'none' : '';
+    btn.disabled = on;
+    label.textContent = on ? 'Creating account…' : 'Create Account';
+    arrow.style.display = on ? 'none' : '';
     spinner.style.display = on ? 'block' : 'none';
 }
 
@@ -189,10 +205,10 @@ function showSuccess(email) {
 //  6. Resend logic — wired to Flask in Phase 6
 // ─────────────────────────────────────────────
 window.handleResend = function (btn) {
-    btn.disabled    = true;
+    btn.disabled = true;
     btn.textContent = 'Email sent!';
     setTimeout(function () {
-        btn.disabled    = false;
+        btn.disabled = false;
         btn.textContent = 'Resend email';
     }, 30000);
 };

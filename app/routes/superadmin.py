@@ -1,13 +1,17 @@
 from flask import session
-from flask import render_template, redirect, url_for
-from flask import render_template_string
-from app.models import SecretKeys, College, StepReports
+from flask import render_template, redirect, url_for, make_response
+from app.models import SecretKeys, College, StepReports, Students
 from flask import jsonify
 from flask import request
 from flask import Blueprint
 from app.extensions import db
 import secrets
+import os
+import re
 from datetime import timezone, timedelta
+
+# Secret path read from env — route URL below must match SUPERADMIN_SECRET_PATH in .env
+SECRET_ADMIN_PATH = os.getenv("SUPERADMIN_SECRET_PATH", "default-change-me")
 
 
 superadmin_bp=Blueprint('superadmin', __name__, url_prefix="/superadmin")
@@ -15,29 +19,34 @@ superadmin_bp=Blueprint('superadmin', __name__, url_prefix="/superadmin")
 @superadmin_bp.route('/dashboard', methods=['GET', 'POST'])
 def dashboard():
     if "user_id" not in session or session["role"]!="superadmin":
-        return redirect(url_for('auth.login') + '?error=1')
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
 
-    return render_template("superadmin.html")
+    sa_email = os.getenv("SUPERADMIN_EMAIL", "superadmin@scholarsetu.in")
+    sa_initials = "SA"
+    if "@" in sa_email:
+        name_part = sa_email.split("@")[0]
+        if "." in name_part:
+            parts = name_part.split(".")
+            sa_initials = (parts[0][0] + parts[1][0]).upper() if len(parts) >= 2 else parts[0][:2].upper()
+        else:
+            sa_initials = name_part[:2].upper()
 
-@superadmin_bp.route('/logME/3EJS-6WiO9lYl93yJPKrpvwvG_hMpSqM7QbxTXgaa0I', methods=['GET', 'POST'])
+    response = make_response(render_template("superadmin.html", sa_email=sa_email, sa_initials=sa_initials))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+# Route URL is built dynamically from SUPERADMIN_SECRET_PATH env var — rotate the secret in .env only
+@superadmin_bp.route(f'/logME/{SECRET_ADMIN_PATH}', methods=['GET'])
 def logME():
-    if request.method=="GET":
-        return render_template_string("""
-            <form action="{{url_for('auth.login') }}" method="POST"> 
-                <label for="email">Email</label>
-                <input type="email" name="email"/><br>
-                <label for="password">Password</label>
-                <input type="password" name="password"/><br>
-                <input type="hidden" name="role" value="superadmin" />
-                <button type="submit">Submit</button>
-            </form>
-        """)
+    return render_template("superadmin_login.html")
 
 @superadmin_bp.route("/generate_key", methods=["GET", "POST"])
 def generate_key():
     if request.method=="POST":
         if "user_id" not in session or session["role"]!="superadmin":
-            return redirect(url_for('auth.login') + '?error=1')
+            return jsonify({"success": False, "message": "Unauthorized"}), 401
             
         data=request.get_json()
 
@@ -45,15 +54,20 @@ def generate_key():
         aishe_code=data.get('aishe_code')
 
         if not college_name or not college_name.strip():
-            return jsonify({"success":False})
+            return jsonify({"success": False, "message": "College name is required"})
 
         if not aishe_code or not aishe_code.strip():
-            return jsonify({"success":False})
+            return jsonify({"success": False, "message": "AISHE code is required"})
 
-        db_aishe_code=SecretKeys.query.filter_by(aishe_code=aishe_code, is_used=False).first()
+        # Check if AISHE code already has an unused key
+        existing_unused_key = SecretKeys.query.filter_by(aishe_code=aishe_code, is_used=False).first()
+        if existing_unused_key:
+            return jsonify({"success": False, "message": "AISHE code already has an active unused key"})
 
-        if  db_aishe_code:
-            return jsonify({"success":False, "message": "AISHE code already has an active key"})
+        # Check if a college with this AISHE code already exists
+        existing_college = College.query.filter_by(aishe_code=aishe_code).first()
+        if existing_college:
+            return jsonify({"success": False, "message": "A college with this AISHE code is already registered"})
 
         generated_key=secrets.token_urlsafe(32)
 
@@ -72,12 +86,12 @@ def generate_key():
         except Exception as e:
             db.session.rollback()
 
-            return jsonify({"success":False})
+            return jsonify({"success": False, "message": "Server error, please try again"})
 
 @superadmin_bp.route("/get_colleges", methods=["GET"])
 def get_colleges():
     if "user_id" not in session or session["role"]!="superadmin":
-            return redirect(url_for('auth.login') + '?error=1')
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
 
     db_college=College.query.order_by(College.created_at.desc()).all()
 
@@ -102,7 +116,7 @@ def get_colleges():
 def toggle_status():
 
     if "user_id" not in session or session["role"]!="superadmin":
-        return redirect(url_for('auth.login') + '?error=1')
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
 
     data=request.get_json()
 
@@ -119,19 +133,28 @@ def toggle_status():
             
         except Exception as e:
             db.session.rollback()
-            return jsonify({"success":False})
+            return jsonify({"success": False, "message": "Server error, please try again"})
 
     return jsonify({"success": False, "message": "College not found"})
 
 @superadmin_bp.route("/update_admin_email", methods=["POST"])
 def update_admin_email():
     if "user_id" not in session or session["role"]!="superadmin":
-        return redirect(url_for('auth.login') + '?error=1')
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
             
     data=request.get_json()
 
     college_id=data.get("college_id")
     new_email=data.get("new_email")
+
+    email_pattern = r'^[^\s@]+@[^\s@]+\.[^\s@]+$'
+    if not new_email or not re.match(email_pattern, new_email):
+        return jsonify({"success": False, "message": "Invalid email format"})
+
+    # Also check if email exists in Students table (cross-collision)
+    student_email_exists = Students.query.filter_by(email=new_email).first()
+    if student_email_exists:
+        return jsonify({"success": False, "message": "This email is already used by a student account"})
 
     NewEmail=College.query.filter_by(admin_email=new_email).first()
 
@@ -148,7 +171,7 @@ def update_admin_email():
             return jsonify({"success":True})
         except Exception as e:
             db.session.rollback()
-            return jsonify({"success":False})
+            return jsonify({"success": False, "message": "Server error, please try again"})
     
     return jsonify({"success": False, "message": "College not found"})
 
@@ -183,7 +206,7 @@ def get_step_reports():
 @superadmin_bp.route("/clear_step_reports", methods=["POST"])
 def clear_step_reports():
     if 'user_id' not in session or session.get('role') != 'superadmin':
-        return jsonify({"success": False}), 401
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
     try:
         data = request.get_json()
         process = data.get('process')
@@ -193,4 +216,4 @@ def clear_step_reports():
         return jsonify({"success": True})
     except Exception:
         db.session.rollback()
-        return jsonify({"success": False})
+        return jsonify({"success": False, "message": "Server error, please try again"})

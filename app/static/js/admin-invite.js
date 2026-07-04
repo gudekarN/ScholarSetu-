@@ -131,11 +131,11 @@ function generateQR(link) {
    3. REGENERATE MODAL — OPEN / CLOSE
    ══════════════════════════════════════════════ */
 function openRegenModal() {
-    if (regenModal) regenModal.classList.add('active');
+    if (regenModal) regenModal.classList.add('open');
 }
 
 function closeRegenModal() {
-    if (regenModal) regenModal.classList.remove('active');
+    if (regenModal) regenModal.classList.remove('open');
 }
 
 /* ══════════════════════════════════════════════

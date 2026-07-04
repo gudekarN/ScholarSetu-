@@ -11,11 +11,43 @@ function gToast(msg) {
 
 /* ── escHtml (shared helper, safe to redefine) ── */
 function escHtml(s) {
-    return s
+    if (s == null) return '';
+    return String(s)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+}
+
+function validateContact(value) {
+    const digits = (value || '').replace(/\D/g, '');
+    if (digits.length === 0) return { valid: false, msg: 'Contact number is required.' };
+    if (digits.length !== 10) return { valid: false, msg: 'Contact must be exactly 10 digits.' };
+    if (!/^[6-9]/.test(digits)) return { valid: false, msg: 'Mobile number must start with 6, 7, 8, or 9.' };
+    return { valid: true, digits };
+}
+
+function showFieldError(fieldId, message) {
+    const errEl = document.getElementById(fieldId + '-error');
+    const inputEl = document.getElementById(fieldId);
+    if (errEl) {
+        errEl.textContent = '⚠️ ' + message;
+        errEl.style.display = 'block';
+    }
+    if (inputEl) {
+        inputEl.style.borderColor = '#b91c1c';
+        inputEl.style.background = '#fef2f2';
+    }
+}
+
+function clearFieldError(fieldId) {
+    const errEl = document.getElementById(fieldId + '-error');
+    const inputEl = document.getElementById(fieldId);
+    if (errEl) errEl.style.display = 'none';
+    if (inputEl) {
+        inputEl.style.borderColor = '';
+        inputEl.style.background = '';
+    }
 }
 
 /* ══════════════════════════════════
@@ -49,9 +81,22 @@ function sdFilter() {
 function sdRenderMobileCards() {
     const tbody = document.getElementById('sd-tbody');
     const cardsContainer = document.getElementById('sd-cards');
+
+    // Read all table headers to identify extra columns dynamically
+    const headers = Array.from(document.querySelectorAll('.sd-table thead tr th'));
+    const extraHeaders = headers.slice(7, headers.length - 1).map(th => th.textContent.trim());
+
     cardsContainer.innerHTML = Array.from(tbody.querySelectorAll('tr')).map((tr, idx) => {
         const cells = tr.querySelectorAll('td');
         if (tr.classList.contains('sd-hidden')) return '';
+
+        // Build extra fields HTML dynamically
+        const extraFieldsHtml = extraHeaders.map((header, i) => {
+            const cellIdx = 7 + i;
+            const value = cells[cellIdx] ? cells[cellIdx].textContent : '—';
+            return `<div style="grid-column:1/3">${escHtml(header)}: <span>${escHtml(value)}</span></div>`;
+        }).join('');
+
         return `
             <div class="sd-card">
                 <div class="sd-card-top">
@@ -66,6 +111,7 @@ function sdRenderMobileCards() {
                     <div>Year: <span>${cells[6].textContent}</span></div>
                     <div style="grid-column:1/3">Email: <span>${cells[3].textContent}</span></div>
                     <div style="grid-column:1/3">Contact: <span>${cells[4].textContent}</span></div>
+                    ${extraFieldsHtml}
                 </div>
             </div>`;
     }).join('');
@@ -93,6 +139,44 @@ function sdOpenEdit(btn) {
     document.getElementById('m-prn').value = cells[2].textContent;
     document.getElementById('m-email').value = cells[3].textContent;
     document.getElementById('m-contact').value = cells[4].textContent;
+    clearFieldError('m-contact');
+    const contactInput = document.getElementById('m-contact');
+    contactInput.oninput = function () {
+        let v = this.value.replace(/\D/g, '');
+        if (v.length > 10) v = v.slice(0, 10);
+        this.value = v;
+
+        if (v.length === 0) {
+            clearFieldError('m-contact');
+        } else if (v.length < 10) {
+            showFieldError('m-contact', `${10 - v.length} more digit${10 - v.length !== 1 ? 's' : ''} needed.`);
+        } else if (!/^[6-9]/.test(v)) {
+            showFieldError('m-contact', 'Mobile number must start with 6, 7, 8, or 9.');
+        } else {
+            clearFieldError('m-contact');
+        }
+    };
+
+    contactInput.onpaste = function (e) {
+        e.preventDefault();
+        const pasted = (e.clipboardData || window.clipboardData).getData('text');
+        let digits = pasted.replace(/\D/g, '');
+
+        // Strip common Indian country code prefixes
+        if (digits.length > 10) {
+            // Remove leading "0091", "091", "91", or single leading "0"
+            if (digits.startsWith('0091')) digits = digits.slice(4);
+            else if (digits.startsWith('091')) digits = digits.slice(3);
+            else if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+            else if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
+        }
+
+        // Final truncation safety — take last 10 digits if still too long
+        if (digits.length > 10) digits = digits.slice(-10);
+
+        this.value = digits;
+        this.dispatchEvent(new Event('input'));
+    };
     document.getElementById('m-dept').value = cells[5].textContent;
     document.getElementById('m-year').value = cells[6].textContent;
 
@@ -172,13 +256,22 @@ async function sdConfirmDelete() {
 function sdSaveEdit() {
     if (!sdCurrentRow) return;
 
+    const contactVal = document.getElementById('m-contact').value;
+    const contactCheck = validateContact(contactVal);
+    if (!contactCheck.valid) {
+        showFieldError('m-contact', contactCheck.msg);
+        document.getElementById('m-contact').focus();
+        return;
+    }
+    clearFieldError('m-contact');
+
     const studentId = sdCurrentRow.dataset.studentId;
     const payload = {
         student_id: studentId,
         full_name: document.getElementById('m-name').value,
         prn: document.getElementById('m-prn').value,
         email: document.getElementById('m-email').value,
-        contact_number: document.getElementById('m-contact').value,
+        contact_number: contactCheck.digits,
         department: document.getElementById('m-dept').value,
         year: document.getElementById('m-year').value
     };
@@ -197,10 +290,22 @@ function sdSaveEdit() {
         .then(r => r.json())
         .then(data => {
             if (!data.success) {
-                gToast('❌ Update failed. Please try again.');
+                if (data.field === 'contact_number') {
+                    showFieldError('m-contact', data.message || 'Invalid contact number');
+                    return;
+                }
+                if (data.field === 'email') {
+                    showFieldError('m-email', data.message || 'Invalid email');
+                    return;
+                }
+                if (data.field === 'prn') {
+                    showFieldError('m-prn', data.message || 'Invalid PRN');
+                    return;
+                }
+                const msg = data.message ? `❌ ${data.message}` : '❌ Update failed. Please try again.';
+                gToast(msg);
                 return;
             }
-            /* Only update DOM after server confirms success */
             const cells = sdCurrentRow.querySelectorAll('td');
             cells[1].textContent = payload.full_name;
             cells[2].textContent = payload.prn;
@@ -417,46 +522,11 @@ function genRenameCol(idx) {
     }
 }
 
-function genDownload() {
-    gToast('DYPatil_Students_2025.xlsx downloaded successfully.');
-}
 
 /* ══════════════════════════════════
    UPLOAD EXCEL
 ══════════════════════════════════ */
-function upDragOver(e) {
-    e.preventDefault();
-    document.getElementById('upload-zone').classList.add('drag-over');
-}
-function upDragLeave() {
-    document.getElementById('upload-zone').classList.remove('drag-over');
-}
-function upDrop(e) {
-    e.preventDefault();
-    document.getElementById('upload-zone').classList.remove('drag-over');
-    upHandleFile(e.dataTransfer.files[0]);
-}
-function upHandleFile(file) {
-    const zone = document.getElementById('upload-zone');
-    if (!file) return;
-    if (!file.name.endsWith('.xlsx')) {
-        zone.classList.add('error-zone');
-        document.getElementById('upload-zone-title').textContent = 'Only .xlsx files are accepted.';
-        setTimeout(() => {
-            zone.classList.remove('error-zone');
-            document.getElementById('upload-zone-title').textContent = 'Drop your .xlsx file here';
-        }, 2800);
-        return;
-    }
-    zone.classList.remove('error-zone');
-    document.getElementById('upload-filename').textContent = file.name + ' · 312 rows detected';
-    document.getElementById('upload-result').classList.add('show');
-}
-function upToggleUnmatched() {
-    const list = document.getElementById('unmatched-list');
-    const open = list.classList.toggle('open');
-    document.getElementById('unmatched-toggle').textContent = open ? 'Hide Unmatched PRNs ▲' : 'View Unmatched PRNs ▼';
-}
+
 async function upConfirm() {
     const btn = document.getElementById('up-confirm-btn');
     if (!btn) return;
@@ -497,35 +567,11 @@ async function upConfirm() {
 /* ══════════════════════════════════
    EXPORT DATA
 ══════════════════════════════════ */
-function exportDownload(label) {
-    const safe = label.replace(/\s+/g, '_');
-    gToast(`DYPatil_${safe}_2025.xlsx downloaded.`);
-}
 
 /* ══════════════════════════════════
    INVITE LINK
 ══════════════════════════════════ */
-function inviteCopyLink() {
-    const val = document.getElementById('invite-link-val').value;
-    if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => { });
-    const btn = document.getElementById('invite-copy-btn');
-    btn.textContent = '✓ Copied!';
-    setTimeout(() => {
-        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:14px;height:14px;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy Link`;
-    }, 2000);
-}
 
-function inviteOpenRegen() { document.getElementById('regen-modal').classList.add('open'); }
-function inviteCloseRegen() { document.getElementById('regen-modal').classList.remove('open'); }
-
-function inviteConfirmRegen() {
-    const tokens = ['eyJhbGciOiJSUzI1NiJ9.newtoken2026', 'eyXnYzAbCdEfGhIj.freshlink9w3r', 'eyRFG12hjklmno.regen2026link'];
-    const newLink = 'https://scholarsetu.in/join/' + tokens[Math.floor(Math.random() * tokens.length)];
-    document.getElementById('invite-link-val').value = newLink;
-    document.getElementById('invite-created-chip').textContent = '🔗 Created: Just now';
-    inviteCloseRegen();
-    gToast('New invite link generated.');
-}
 
 /* ══════════════════════════════════
    DOM READY — wire all event listeners
@@ -636,23 +682,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    /* Invite Link */
-    const inviteCopyBtn = document.getElementById('invite-copy-btn');
-    if (inviteCopyBtn) inviteCopyBtn.addEventListener('click', inviteCopyLink);
 
-    const inviteRegenBtn = document.getElementById('invite-regen-btn');
-    if (inviteRegenBtn) inviteRegenBtn.addEventListener('click', inviteOpenRegen);
-
-    const regenModal = document.getElementById('regen-modal');
-    if (regenModal) {
-        regenModal.addEventListener('click', e => { if (e.target === regenModal) inviteCloseRegen(); });
-        document.getElementById('regen-cancel-btn')?.addEventListener('click', inviteCloseRegen);
-        document.getElementById('regen-confirm-btn')?.addEventListener('click', inviteConfirmRegen);
-    }
-
-    /* Invite QR download */
-    const qrDownloadBtn = document.getElementById('qr-download-btn');
-    if (qrDownloadBtn) qrDownloadBtn.addEventListener('click', () => gToast('QR code downloaded.'));
 
     // Manage Columns
     document.getElementById('dd-manage-cols')?.addEventListener('click', (e) => {

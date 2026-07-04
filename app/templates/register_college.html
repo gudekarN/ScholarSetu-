@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Register Your College — ScholarSetu</title>
@@ -294,7 +295,11 @@
 
           <div class="form-group">
             <label for="adminPhone">Phone Number <span class="required">*</span></label>
-            <input type="tel" id="adminPhone" placeholder="+91 XXXXX XXXXX" maxlength="13" />
+            <div class="phone-input-wrap" style="display:flex;align-items:center;border:1.5px solid var(--border);border-radius:10px;background:#fff;overflow:hidden;">
+              <span style="padding:11px 13px;background:#f0ede7;color:var(--text);font-weight:600;font-size:14px;border-right:1.5px solid var(--border);">+91</span>
+              <input type="tel" id="adminPhone" placeholder="XXXXX XXXXX" maxlength="11" 
+                     style="flex:1;border:none;background:transparent;padding:11px 13px;font-size:14px;outline:none;" />
+            </div>
             <div class="error-msg" id="err-adminPhone">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <circle cx="12" cy="12" r="10" />

@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ScholarSetu — Maharashtra Scholarship Guidance Platform</title>
@@ -19,6 +20,13 @@
 </head>
 
 <body>
+
+  <!-- Tricolor bar -->
+  <div class="tricolor-bar">
+    <div class="tc-saffron"></div>
+    <div class="tc-white"></div>
+    <div class="tc-green"></div>
+  </div>
 
   <!-- ══════════ NAVBAR ══════════ -->
   <nav class="navbar" id="navbar">
@@ -155,8 +163,8 @@
                     <span class="scheme-status eligible">Eligible</span>
                   </div>
                   <div class="mock-scheme-row">
-                    <span class="scheme-name">Rajarshi Shahu</span>
-                    <span class="scheme-status pending">Pending Docs</span>
+                    <span class="scheme-name">State Government</span>
+                    <span class="scheme-status pending">selection based</span>
                   </div>
                 </div>
               </div>
@@ -485,7 +493,6 @@
         <div class="footer-links">
           <a href="#">Privacy Policy</a>
           <a href="#">Terms of Use</a>
-          <a href="#">Contact</a>
         </div>
         <p class="footer-copy">© 2026 ScholarSetu. Built for Maharashtra students.</p>
       </div>

@@ -1,5 +1,17 @@
 /* ═══ admin-queries.js — Query reply logic ═══ */
 
+if (typeof escHtml !== 'function') {
+    window.escHtml = function(s) {
+        if (s == null) return '';
+        return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
+}
+
 let qtCurrentFilter = 'all';
 
 function qtToggle(cardId) {
@@ -43,30 +55,30 @@ function qtPostReply(cardId, textareaId, btnId, initials, name, dept, email) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query_id: queryId, reply_text: replyText })
     })
-    .then(r => r.json())
-    .then(data => {
-        if (!data.success) {
-            gToast('Failed to post reply. Please try again.');
-            return;
-        }
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                gToast(data.message ? '❌ ' + data.message : 'Failed to post reply. Please try again.');
+                return;
+            }
 
-        const card = document.getElementById(cardId);
-        const replyBody = card.querySelector('.qt-reply-body');
+            const card = document.getElementById(cardId);
+            const replyBody = card.querySelector('.qt-reply-body');
 
-        const unansweredBadge = card.querySelector('.qt-badge-unanswered');
-        if (unansweredBadge) {
-            unansweredBadge.outerHTML = '<span class="qt-badge-replied">✅ Replied</span>';
-        }
+            const unansweredBadge = card.querySelector('.qt-badge-unanswered');
+            if (unansweredBadge) {
+                unansweredBadge.outerHTML = '<span class="qt-badge-replied">✅ Replied</span>';
+            }
 
-        const avatar = card.querySelector('.qt-avatar');
-        avatar.style.background = 'linear-gradient(135deg, var(--green), #0d6605)';
+            const avatar = card.querySelector('.qt-avatar');
+            avatar.style.background = 'linear-gradient(135deg, var(--green), #0d6605)';
 
-        card.dataset.status = 'replied';
-        card.classList.add('qt-replied');
+            card.dataset.status = 'replied';
+            card.classList.add('qt-replied');
 
-        const blockId = 'qtreplyblock-' + cardId.split('-')[1];
-        const textId  = 'qtreplytext-' + cardId.split('-')[1];
-        replyBody.innerHTML = `
+            const blockId = 'qtreplyblock-' + cardId.split('-')[1];
+            const textId = 'qtreplytext-' + cardId.split('-')[1];
+            replyBody.innerHTML = `
             <div class="qt-reply-block" id="${blockId}">
               <div class="qt-reply-block-label">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:12px;height:12px;"><polyline points="20 6 9 17 4 12" /></svg>
@@ -88,15 +100,15 @@ function qtPostReply(cardId, textareaId, btnId, initials, name, dept, email) {
               </div>
             </div>`;
 
-        const newEditBtn = document.getElementById(btnId);
-        newEditBtn.addEventListener('click', () => qtEditReply(cardId, textareaId, btnId, blockId, textId));
-        document.getElementById(textareaId).addEventListener('input', () => qtEnableBtn(textareaId, btnId));
+            const newEditBtn = document.getElementById(btnId);
+            newEditBtn.addEventListener('click', () => qtEditReply(cardId, textareaId, btnId, blockId, textId));
+            document.getElementById(textareaId).addEventListener('input', () => qtEnableBtn(textareaId, btnId));
 
-        qtRecountBadges();
-        qtFilter(qtCurrentFilter);
-        gToast('Reply posted successfully!');
-    })
-    .catch(() => gToast('Network error. Please try again.'));
+            qtRecountBadges();
+            qtFilter(qtCurrentFilter);
+            gToast('Reply posted successfully!');
+        })
+        .catch(() => gToast('Network error. Please try again.'));
 }
 
 function qtEditReply(cardId, textareaId, btnId, blockId, textId) {
@@ -159,8 +171,8 @@ function qtTogglePeerReplies(cardId) {
 
 function buildQtCard(q) {
     const cardId = 'qtc-' + q.query_id;
-    const taId   = 'qtreply-' + q.query_id;
-    const btnId  = 'qtbtn-' + q.query_id;
+    const taId = 'qtreply-' + q.query_id;
+    const btnId = 'qtbtn-' + q.query_id;
     const initials = q.student_name
         ? q.student_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
         : '??';
@@ -194,7 +206,7 @@ function buildQtCard(q) {
             const adminReply = q.replies.find(r => r.is_admin);
             const replyText = adminReply ? adminReply.reply_text : '';
             const blockId = 'qtreplyblock-' + q.query_id;
-            const textId  = 'qtreplytext-' + q.query_id;
+            const textId = 'qtreplytext-' + q.query_id;
             return `
                 <div class="qt-reply-block" id="${blockId}">
                     <div class="qt-reply-block-label">✅ Official Admin Reply</div>
@@ -215,7 +227,7 @@ function buildQtCard(q) {
                         data-qt-edit="${cardId}" data-qt-ta="${taId}"
                         data-qt-block="${blockId}" data-qt-text="${textId}">✏️ Edit Reply</button>
                 </div>`;
-          })()
+        })()
         : `
             <div class="qt-reply-label">Admin Reply</div>
             <textarea class="qt-reply-textarea" id="${taId}"
@@ -294,7 +306,7 @@ function loadQueries() {
             stack.querySelectorAll('[data-qt-edit]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     qtEditReply(btn.dataset.qtEdit, btn.dataset.qtTa,
-                                btn.id, btn.dataset.qtBlock, btn.dataset.qtText);
+                        btn.id, btn.dataset.qtBlock, btn.dataset.qtText);
                 });
             });
 

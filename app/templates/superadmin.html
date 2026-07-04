@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Super Admin — ScholarSetu</title>
@@ -55,12 +56,12 @@
         <div class="nav-spacer"></div>
 
         <div class="profile-wrap">
-            <div class="profile-circle" id="profile-btn">SA</div>
+            <div class="profile-circle" id="profile-btn">{{ sa_initials }}</div>
             <div class="profile-dropdown" id="profile-dropdown">
                 <div class="dropdown-header">
-                    <div class="dropdown-avatar">SA</div>
+                    <div class="dropdown-avatar">{{ sa_initials }}</div>
                     <div>
-                        <div class="dropdown-name">Super Admin</div>
+                        <div class="dropdown-name">{{ sa_email }}</div>
                         <div class="dropdown-role">System Owner</div>
                     </div>
                 </div>
@@ -281,7 +282,7 @@
                     <div class="reset-warning-header">
                         <div class="reset-warning-header-icon">⚠️️</div>
                         <div>
-                            <h3>Academic Year Reset — 2024–25 → 2025–26</h3>
+                            <h3>Academic Year Reset — {{ current_year }} → {{ next_year }}</h3>
                             <p>This is a destructive action that will affect all colleges and students globally.</p>
                         </div>
                     </div>
@@ -365,14 +366,14 @@
                 <div class="modal-title">Confirm Academic Reset</div>
             </div>
             <div class="modal-body">
-                <p>You are about to reset the platform from <strong>2024–25</strong> to <strong>2025–26</strong>. Please
-                    review the changes that will be applied globally to 8 colleges and all 2,400+ students.</p>
+                <p>You are about to reset the platform from <strong>{{ current_year }}</strong> to <strong>{{ next_year }}</strong>. Please
+                    review the changes that will be applied globally to {{ total_colleges }} colleges and all {{ total_students }} students.</p>
 
                 <ul class="modal-changes">
-                    <li>1,850 students will be incremented to next year.</li>
-                    <li>550 4th-year students will be marked as Alumni.</li>
-                    <li>24 active notices will be archived.</li>
-                    <li>8 college invite links will be rotated.</li>
+                    <li>{{ total_students - fourth_year_students }} students will be incremented to next year.</li>
+                    <li>{{ fourth_year_students }} 4th-year students will be marked as Alumni.</li>
+                    <li>{{ active_notices }} active notices will be archived.</li>
+                    <li>{{ active_invites }} college invite links will be rotated.</li>
                 </ul>
 
                 <div class="modal-confirm-input-wrap">

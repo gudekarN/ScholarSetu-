@@ -161,8 +161,9 @@ document.addEventListener('DOMContentLoaded', () => {
      On load — if ?token= in URL → screen 3
   ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  */
   (function checkToken() {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('token')) goToScreen(3);
+    if (typeof VALID_RESET_TOKEN !== 'undefined' && VALID_RESET_TOKEN) {
+        goToScreen(3);
+    }
   })();
 });
 
@@ -289,7 +290,7 @@ window.handleUpdatePassword = function (e) {
   }
   if (!valid) return;
 
-  const token = new URLSearchParams(window.location.search).get('token');
+  const token = (typeof VALID_RESET_TOKEN !== 'undefined' && VALID_RESET_TOKEN) ? VALID_RESET_TOKEN : new URLSearchParams(window.location.search).get('token');
 
   const btn = document.getElementById('update-btn');
   const label = document.getElementById('update-label');

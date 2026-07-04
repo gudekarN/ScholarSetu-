@@ -218,7 +218,7 @@ document.addEventListener("DOMContentLoaded", function () {
         admin_name:  adminName,
         admin_email: adminEmail,
         password:    pw,
-        admin_phone: phone
+        admin_phone: '+91' + (phone || '').replace(/\D/g, '')
       };
 
       // Lock button to prevent double submit

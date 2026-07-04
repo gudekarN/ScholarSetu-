@@ -1,7 +1,8 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Join ScholarSetu — Student Registration</title>
@@ -253,7 +254,11 @@
             <!-- Contact Number -->
             <div class="form-group full">
               <label for="contact">Contact Number</label>
-              <input type="tel" id="contact" placeholder="+91 98765 43210" autocomplete="tel" maxlength="13" />
+              <div class="phone-input-wrap" style="display:flex;align-items:center;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);overflow:hidden;">
+                <span style="padding:10px 12px;background:#f0ede7;color:var(--text);font-weight:600;font-size:14px;border-right:1.5px solid var(--border);">+91</span>
+                <input type="tel" id="contact" placeholder="98765 43210" autocomplete="tel" maxlength="11" 
+                       style="flex:1;border:none;background:transparent;padding:10px 12px;font-size:14px;outline:none;" />
+              </div>
             </div>
 
             <!-- Department -->

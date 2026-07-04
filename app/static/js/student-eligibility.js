@@ -25,17 +25,16 @@ async function runEligibilityCheck(e) {
 
     // Full required-field validation
     const required = {
-        'elig-domicile': 'Domicile',
-        'elig-caste': 'Caste Category',
-        'elig-religion': 'Religion',
-        'elig-gender': 'Gender',
-        'elig-income': 'Annual Family Income',
+        'elig-domicile':   'Domicile',
+        'elig-caste':      'Caste Category',
+        'elig-religion':   'Religion',
+        'elig-gender':     'Gender',
+        'elig-income':     'Annual Family Income',
         'elig-employment': 'Employment Status',
-        'elig-level': 'Course Level',
-        'elig-type': 'Course Type',
-        'elig-admission': 'Admission Type',
-        'elig-year': 'Year of Study',
-        'elig-applicant': 'Applicant Type',
+        'elig-course':     'Course',
+        'elig-admission':  'Admission Type',
+        'elig-year':       'Year of Study',
+        'elig-applicant':  'Applicant Type',
     };
     const missing = [];
     for (const [id, label] of Object.entries(required)) {
@@ -72,20 +71,19 @@ async function runEligibilityCheck(e) {
     const disPct = disabilityYes ? (disPctRaw === '' ? 40 : parseFloat(disPctRaw)) : 0;
 
     const payload = {
-        domicile: val('elig-domicile') === 'mh' ? 'Maharashtra' : 'Outside Maharashtra',
-        caste: val('elig-caste'),
-        religion: val('elig-religion'),
-        gender: val('elig-gender'),
-        income: incomeInt,
-        employment_status: val('elig-employment'),
-        course_level: val('elig-level'),
-        course_type: val('elig-type'),
-        admission_type: val('elig-admission'),
-        year: parseInt(val('elig-year'), 10) || 1,
-        percentage: percentVal,
-        gap_years: gapInt,
-        applicant_type: val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
-        disability: disabilityYes,
+        domicile:              val('elig-domicile') === 'mh' ? 'Maharashtra' : 'Outside Maharashtra',
+        caste:                 val('elig-caste'),
+        religion:              val('elig-religion'),
+        gender:                val('elig-gender'),
+        income:                incomeInt,
+        employment_status:     val('elig-employment'),
+        course:                val('elig-course'),
+        admission_type:        val('elig-admission'),
+        year:                  parseInt(val('elig-year'), 10) || 1,
+        percentage:            percentVal,
+        gap_years:             gapInt,
+        applicant_type:        val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
+        disability:            disabilityYes,
         disability_percentage: disPct,
     };
 
@@ -498,7 +496,6 @@ function buildIncompatibilityBanners(schemes) {
 // ── Reset & wiring ────────────────────────────────────────────────────────────
 
 function resetEligibility() {
-    document.getElementById('elig-form').reset();
 
     const disWrap = document.getElementById('elig-disability-percent-wrap');
     if (disWrap) disWrap.style.display = 'none';

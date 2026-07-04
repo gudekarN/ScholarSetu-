@@ -6,7 +6,7 @@ function generateKey() {
     const aishe = document.getElementById('gk-aishe').value.trim();
 
     if (!col || !aishe) {
-        alert('Please enter both College Name and AISHE Code.');
+        showToast('⚠️ Please enter both College Name and AISHE Code.');
         return;
     }
 
@@ -29,11 +29,12 @@ function generateKey() {
             btnReveal.innerText = 'Reveal';
 
             document.getElementById('key-result').classList.add('show');
+            showToast('✅ Secret key generated successfully.');
         } else {
-            alert(data.message || 'Failed to generate key.');
+            showToast('❌ ' + (data.message || 'Failed to generate key.'));
         }
     })
-    .catch(() => alert('Network error. Please try again.'));
+    .catch(() => showToast('❌ Network error. Please try again.'));
 }
 
 function toggleKeyReveal() {

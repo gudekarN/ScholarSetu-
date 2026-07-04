@@ -4,7 +4,7 @@ from app.models import Students
 from datetime import datetime
 from flask import jsonify
 from app.extensions import db, mail
-from app.models import InviteTokens, Notices, Queries, QueryReplies, StudentScholarshipData
+from app.models import InviteTokens, Notices, Queries, QueryReplies, StudentScholarshipData, NoticeReads
 from flask import abort
 from app.models import College
 from flask import render_template
@@ -18,6 +18,7 @@ import uuid
 import openpyxl
 from io import BytesIO
 from flask import send_file
+from flask import current_app
 
 admin_bp=Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -35,6 +36,9 @@ def dashboard():
     if not college:
         session.clear()
         return redirect(url_for('auth.login'))
+    if not college.status:
+        session.clear()
+        return redirect(url_for('auth.login') + '?error=college_inactive')
 
     initials = "NA"
     if college.college_name:
@@ -47,7 +51,11 @@ def dashboard():
             else:
                 initials = (words[0][0] + words[1][0]).upper()
 
-    response = make_response(render_template("admin_dashboard.html", college=college, initials=initials))
+    admin_display_name = college.admin_name if hasattr(college, 'admin_name') else college.admin_email.split('@')[0].replace('.', ' ').title()
+    admin_display_email = college.admin_email
+    admin_role_label = "College Administrator"
+
+    response = make_response(render_template("admin_dashboard.html", college=college, initials=initials, admin_name=admin_display_name, admin_email=admin_display_email, admin_role=admin_role_label))
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Pragma']        = 'no-cache'
     response.headers['Expires']       = '0'
@@ -143,21 +151,34 @@ def post_notice():
 
                     emails = [s.email for s in db_student]
 
-                    html_body = f"""
-                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee;">
-                        <h2 style="color: #e07b00;">{title}</h2>
-                        <p style="font-size: 15px; color: #333;">{content}</p>
-                        <hr style="border: none; border-top: 1px solid #eee;">
-                        <p style="font-size: 12px; color: #888;">This is an automated notice from ScholarSetu. Do not reply to this email.</p>
-                    </div>
-                    """
+                    current_college_name = db_college.college_name
+
+                    html_body = f'''<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>{title}</title></head>
+<body style="margin:0;padding:0;background-color:#f7f4ef;font-family:'Inter',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:#f7f4ef;"><tr><td align="center" style="padding:40px 20px;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="max-width:600px;margin:0 auto;">
+<tr><td style="background:linear-gradient(135deg,#e07b00,#FF6B00);padding:24px 32px;border-radius:16px 16px 0 0;text-align:center;">
+<span style="color:#ffffff;font-size:28px;">&#x1F4E2;</span>
+<h1 style="margin:8px 0 0 0;font-family:'Outfit','Inter',sans-serif;font-weight:800;font-size:22px;color:#ffffff;">HIGH PRIORITY NOTICE</h1>
+<p style="margin:4px 0 0 0;font-size:13px;color:rgba(255,255,255,0.85);">From Your College on ScholarSetu</p></td></tr>
+<tr><td style="background:#ffffff;padding:40px 32px;border-left:1px solid #e5e2dc;border-right:1px solid #e5e2dc;">
+<h2 style="font-family:'Outfit','Inter',sans-serif;font-size:22px;color:#0A1628;margin:0 0 12px 0;font-weight:700;">{title}</h2>
+<div style="background:#fffbeb;border-left:4px solid #f59e0b;padding:18px 20px;border-radius:8px;margin-bottom:24px;">
+<p style="font-size:15px;line-height:1.7;margin:0;color:#374151;">{content}</p></div>
+<p style="font-size:13px;color:#6b7280;margin:0;">Login to your Student Dashboard at ScholarSetu for more details and attachments.</p></td></tr>
+<tr><td style="background:#f7f4ef;padding:24px 32px;border:1px solid #e5e2dc;border-top:none;border-radius:0 0 16px 16px;text-align:center;">
+<p style="font-size:11px;color:#9ca3af;margin:0 0 8px 0;">Notice from <strong>ScholarSetu</strong> &middot; {current_college_name or 'Your College'}</p>
+<p style="font-size:11px;color:#d1d5db;margin:0;">&#x1F4CD; Maharashtra, India &nbsp;&bull;&nbsp; &copy; 2026 ScholarSetu</p></td></tr>
+</table></td></tr></table></body></html>'''
 
                     message = Message(
                         subject=title,
-                        sender="gudekarnihar96@gmail.com",
-                        recipients=emails
+                        sender=(current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
+                        recipients=emails,
+                        html=html_body
                     )
-                    message.html = html_body
                     mail.send(message)
 
                 return jsonify({"success":True})
@@ -175,23 +196,28 @@ def get_notices():
 
     notices=Notices.query.filter_by(college_id=session["user_id"]).order_by(Notices.posted_at.desc()).all()
 
-    if notices:
+    data=[]
 
-        data=[]
+    total_students = Students.query.filter_by(
+        college_id=session["user_id"],
+        is_verified=True
+    ).count()
 
-        for notice in notices:
-            data.append({
-                "notice_id": notice.notice_id,
-                "title": notice.title,
-                "content": notice.content,
-                "type": notice.type,
-                "deadline_date": str(notice.deadline_date) if notice.deadline_date else None,
-                "posted_at": notice.posted_at.strftime("%d %b %Y") if notice.posted_at else None
-            })
+    for notice in notices:
+        read_count = NoticeReads.query.filter_by(notice_id=notice.notice_id).count()
 
-        return jsonify({"success": True, "notices": data})
+        data.append({
+            "notice_id": notice.notice_id,
+            "title": notice.title,
+            "content": notice.content,
+            "type": notice.type,
+            "deadline_date": str(notice.deadline_date) if notice.deadline_date else None,
+            "posted_at": notice.posted_at.strftime("%d %b %Y") if notice.posted_at else None,
+            "read_count": read_count,
+            "total_students": total_students
+        })
 
-    return jsonify({"success":False})
+    return jsonify({"success": True, "notices": data})
 
 @admin_bp.route("/get_students")
 def get_students():
@@ -200,39 +226,36 @@ def get_students():
 
     db_students=Students.query.filter_by(college_id=session["user_id"]).order_by(Students.student_id.asc()).all()
 
-    if db_students:
-        data=[]
+    data=[]
 
-        import json as _json
-        for student in db_students:
-            scholarship = StudentScholarshipData.query.filter_by(
-                student_id=student.student_id,
-                college_id=session['user_id']
-            ).first()
+    import json as _json
+    for student in db_students:
+        scholarship = StudentScholarshipData.query.filter_by(
+            student_id=student.student_id,
+            college_id=session['user_id']
+        ).first()
 
-            extra = {}
-            if scholarship and scholarship.extra_data:
-                try:
-                    extra = _json.loads(scholarship.extra_data)
-                except Exception:
-                    extra = {}
+        extra = {}
+        if scholarship and scholarship.extra_data:
+            try:
+                extra = _json.loads(scholarship.extra_data)
+            except Exception:
+                extra = {}
 
-            data.append({
-                "student_id": student.student_id,
-                "full_name": student.full_name,
-                "prn": student.prn,
-                "email": student.email,
-                "contact_number": student.contact_number,
-                "department": student.department,
-                "year": student.year,
-                "is_verified": student.is_verified,
-                "joined_at": datetime.strftime(student.joined_at, "%Y-%m-%d"),
-                "extra_data": extra
-            })
+        data.append({
+            "student_id": student.student_id,
+            "full_name": student.full_name,
+            "prn": student.prn,
+            "email": student.email,
+            "contact_number": student.contact_number,
+            "department": student.department,
+            "year": student.year,
+            "is_verified": student.is_verified,
+            "joined_at": datetime.strftime(student.joined_at, "%Y-%m-%d"),
+            "extra_data": extra
+        })
 
-        return jsonify({"success":True, "students":data})
-
-    return jsonify({"success":False})
+    return jsonify({"success":True, "students":data})
         
 @admin_bp.route("/update_student", methods=["POST"])
 def update_student():
@@ -247,6 +270,40 @@ def update_student():
 
         if db_student:
             try:
+                import re
+
+                # Validate email format
+                new_email = data.get("email", db_student.email)
+                email_pattern = r'^[^\s@]+@[^\s@]+\.[^\s@]+$'
+                if not re.match(email_pattern, new_email):
+                    return jsonify({"success": False, "field": "email", "message": "Invalid email format"})
+
+                # Check email uniqueness if changed
+                if new_email != db_student.email:
+                    existing = Students.query.filter_by(email=new_email).first()
+                    if existing:
+                        return jsonify({"success": False, "field": "email", "message": "Email already in use"})
+
+                # Validate contact — exactly 10 digits, starting with 6-9 (Indian mobile)
+                new_contact = data.get("contact_number", db_student.contact_number)
+                contact_digits = ''.join(filter(str.isdigit, new_contact or ''))
+                if len(contact_digits) != 10:
+                    return jsonify({"success": False, "field": "contact_number", "message": "Contact must be exactly 10 digits"})
+                if not re.match(r'^[6-9]\d{9}$', contact_digits):
+                    return jsonify({"success": False, "field": "contact_number", "message": "Mobile number must start with 6, 7, 8, or 9"})
+                data['contact_number'] = contact_digits
+
+                # Validate PRN — numeric only
+                new_prn = data.get("prn", db_student.prn)
+                if not new_prn.isdigit() or len(new_prn) < 10 or len(new_prn) > 16:
+                    return jsonify({"success": False, "field": "prn", "message": "PRN must be 10-16 digits"})
+
+                # Check PRN uniqueness within college if changed
+                if new_prn != db_student.prn:
+                    existing_prn = Students.query.filter_by(college_id=session['user_id'], prn=new_prn).first()
+                    if existing_prn:
+                        return jsonify({"success": False, "field": "prn", "message": "PRN already exists in this college"})
+
                 db_student.full_name= data.get("full_name", db_student.full_name)
                 db_student.prn= data.get("prn", db_student.prn)
                 db_student.email= data.get("email", db_student.email)
@@ -278,26 +335,31 @@ def update_student():
 @admin_bp.route("/get_queries")
 def get_queries():
     if "user_id" not in session or session["role"]!="admin":
-            return abort(401)
+        return abort(401)
 
-    db_queries=Queries.query.filter_by(college_id=session["user_id"]).order_by(Queries.posted_at.desc()).all()
+    db_queries = Queries.query.filter_by(college_id=session["user_id"]).order_by(Queries.posted_at.desc()).all()
 
-    queries=[]
-    
+    queries = []
+
     for query in db_queries:
-        db_student=Students.query.filter_by(student_id=query.student_id).first()
+        db_student = Students.query.filter_by(student_id=query.student_id).first()
 
-        db_queryReplies=QueryReplies.query.filter_by(query_id=query.query_id).order_by(QueryReplies.replied_at.asc()).all()
+        # Safe defaults if student was deleted
+        student_name = db_student.full_name if db_student else "[Deleted Student]"
+        student_email = db_student.email if db_student else ""
+        student_dept = db_student.department if db_student else ""
 
-        queryReplies=[]
+        db_queryReplies = QueryReplies.query.filter_by(query_id=query.query_id).order_by(QueryReplies.replied_at.asc()).all()
+
+        queryReplies = []
 
         for reply in db_queryReplies:
             if reply.is_admin:
                 responder_name = "Admin"
-                responder_email = "Replay By Admin" if db_student else ""
+                responder_email = ""
             else:
                 responder = Students.query.filter_by(student_id=reply.responder_id).first()
-                responder_name = responder.full_name if responder else "Student"
+                responder_name = responder.full_name if responder else "[Deleted Student]"
                 responder_email = responder.email if responder else ""
 
             queryReplies.append({
@@ -315,8 +377,9 @@ def get_queries():
             "replies": queryReplies,
             "is_answered": query.is_answered,
             "posted_at": str(query.posted_at),
-            "student_name": db_student.full_name,
-            "student_email": db_student.email
+            "student_name": student_name,
+            "student_email": student_email,
+            "department": student_dept
         })
 
     return jsonify({"success": True, "questions": queries})
@@ -331,33 +394,33 @@ def post_reply():
     query_id=data.get("query_id")
     reply_text=data.get("reply_text")
 
-    if not reply_text or len(reply_text.strip()) <=2:
-        return jsonify({"success": False})
+    if not reply_text or len(reply_text.strip()) < 3:
+        return jsonify({"success": False, "message": "Reply must be at least 3 characters"})
 
-    query=Queries.query.filter_by(college_id=session["user_id"], query_id=query_id).first()    
-    
+    if len(reply_text.strip()) > 1000:
+        return jsonify({"success": False, "message": "Reply cannot exceed 1000 characters"})
+
+    # Verify query belongs to admin's college
+    query = Queries.query.filter_by(college_id=session["user_id"], query_id=query_id).first()
     if not query:
-        return jsonify({"success":False})
+        return jsonify({"success": False, "message": "Query not found or access denied"})
 
-    queryreply=QueryReplies(
+    queryreply = QueryReplies(
         query_id=query_id, 
         responder_id=session['user_id'], 
         is_admin=True, 
-        reply_text=reply_text
+        reply_text=reply_text.strip()
     )
 
-    query=Queries.query.get(query_id)
-    query.is_answered=True
+    query.is_answered = True
 
     try:
         db.session.add(queryreply)
         db.session.commit()
-        
-        return jsonify({"success":True})
+        return jsonify({"success": True})
     except Exception as e:
         db.session.rollback()
-
-        return jsonify({"success":False})
+        return jsonify({"success": False, "message": "Server error"})
 
 @admin_bp.route("/generate_excel", methods=["GET"])
 def generate_excel():

@@ -60,3 +60,17 @@ img {
   max-width: 100%;
   display: block;
 }
+
+/* ── Tricolor Bar (Indian Flag) ── */
+.tricolor-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  display: flex;
+  z-index: 1100;
+}
+.tc-saffron { flex: 1; background: #FF9933; }
+.tc-white   { flex: 1; background: #FFFFFF; }
+.tc-green   { flex: 1; background: #138808; }

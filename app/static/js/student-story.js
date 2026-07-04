@@ -22,7 +22,13 @@ async function loadStory(tabId, method) {
         const res = await fetch(`/student/get_story/${map.process}/${map.method}`);
         const data = await res.json();
         if (!data.success || !data.steps.length) {
-            console.warn('No steps found for', tabId, method);
+            const stepCard = document.getElementById(tabId + '-step-card');
+            if (stepCard) {
+                stepCard.innerHTML = `<div style="text-align:center; padding:40px 20px; color:var(--text-light);">
+                    <div style="font-size:32px; margin-bottom:12px;">⚠️</div>
+                    <div style="font-size:15px;">Steps not available yet. Please check back later.</div>
+                </div>`;
+            }
             return;
         }
         storyState[tabId].steps = data.steps;
@@ -107,12 +113,35 @@ function storyRestart(tabId) {
     renderStory(tabId);
 }
 
-async function reportStep(tabId) {
+// Tracks which tabId triggered the report modal
+let _reportTabId = null;
+
+function reportStep(tabId) {
+    _reportTabId = tabId;
+    // Clear previous radio selection
+    document.querySelectorAll('input[name="report-issue"]').forEach(r => r.checked = false);
+    // Open the report modal
+    const modal = document.getElementById('modal-report');
+    if (modal) modal.classList.add('open');
+}
+
+async function submitReport() {
+    const tabId = _reportTabId;
+    if (!tabId) return;
+
     const state = storyState[tabId];
+    if (!state) return;
+
     const map = PROCESS_MAP[tabId][state.method];
-    const btn = document.getElementById(tabId + '-report-btn');
-    const confirmed = confirm('Are you sure this step is incorrect? This will send a report to the admin.');
-    if (!confirmed) return;
+    if (!map) return;
+
+    // Find the report button for this tab by data attribute
+    const btn = document.querySelector(`[data-open-report="${tabId}"]`);
+
+    // Close modal
+    const modal = document.getElementById('modal-report');
+    if (modal) modal.classList.remove('open');
+
     try {
         const res = await fetch('/student/report_step', {
             method: 'POST',
@@ -129,6 +158,8 @@ async function reportStep(tabId) {
     } catch (err) {
         showToast('Could not submit report. Please try again.');
     }
+
+    _reportTabId = null;
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -154,10 +185,37 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Report buttons — open modal, find by data attribute (no ID assignment needed)
     document.querySelectorAll('[data-open-report]').forEach(btn => {
         btn.addEventListener('click', function () {
             reportStep(this.dataset.openReport);
-            this.id = this.dataset.openReport + '-report-btn';
         });
     });
+
+    // Report modal submit button
+    const reportSubmitBtn = document.getElementById('report-submit-btn');
+    if (reportSubmitBtn) {
+        reportSubmitBtn.addEventListener('click', submitReport);
+    }
+
+    // Report modal close button
+    const reportModalClose = document.querySelector('[data-close-modal="modal-report"]');
+    if (reportModalClose) {
+        reportModalClose.addEventListener('click', () => {
+            const modal = document.getElementById('modal-report');
+            if (modal) modal.classList.remove('open');
+            _reportTabId = null;
+        });
+    }
+
+    // Close report modal on backdrop click
+    const reportModal = document.getElementById('modal-report');
+    if (reportModal) {
+        reportModal.addEventListener('click', function (e) {
+            if (e.target === this) {
+                this.classList.remove('open');
+                _reportTabId = null;
+            }
+        });
+    }
 });

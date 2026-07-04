@@ -119,10 +119,10 @@ function buildNoticeCard(notice) {
             <div class="notice-preview">${previewText}</div>
             <div class="notice-footer">
                 <div class="admin-read-receipt">
-                    <span class="read-count">0 / —</span>
+                    <span class="read-count">${notice.read_count || 0} / ${notice.total_students || 0}</span>
                     <span class="read-of">students read</span>
                     <div class="read-bar">
-                        <div class="read-bar-fill" style="width:0%"></div>
+                        <div class="read-bar-fill" style="width:${notice.total_students > 0 ? Math.round((notice.read_count / notice.total_students) * 100) : 0}%"></div>
                     </div>
                 </div>
                 ${emailBadgeHtml}
