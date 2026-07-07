@@ -16,9 +16,12 @@ from flask import url_for
 from flask import make_response
 import uuid 
 import openpyxl
+import json as _json
 from io import BytesIO
 from flask import send_file
 from flask import current_app
+from app.models import GoogleSheets
+from app.services.google_sheets import get_gspread_client
 
 admin_bp=Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -318,7 +321,6 @@ def update_student():
                         college_id=session['user_id']
                     ).first()
                     if record:
-                        import json as _json
                         old = _json.loads(record.extra_data) if record.extra_data else {}
                         old.update(extra_data)
                         record.extra_data = _json.dumps(old)
@@ -422,236 +424,444 @@ def post_reply():
         db.session.rollback()
         return jsonify({"success": False, "message": "Server error"})
 
-@admin_bp.route("/generate_excel", methods=["GET"])
-def generate_excel():
+@admin_bp.route("/generate_sheet", methods=["POST"])
+def generate_sheet():
     if 'user_id' not in session or session.get('role') != 'admin':
         return abort(401)
 
     try:
-        custom_cols = request.args.getlist('cols')
+        data = request.get_json() or {}
+        custom_cols = data.get('cols', [])
 
+        if not custom_cols:
+            custom_cols = ["Application ID", "Scheme Name", "Category", "Status"]
+
+                # (Multi-sheet support — old sheets remain active until admin deletes them)
+
+        # Get college students
         students = Students.query.filter_by(
             college_id=session['user_id']
         ).order_by(Students.student_id.asc()).all()
 
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = "Students"
+        if not students:
+            return jsonify({"success": False, "error": "No students found in this college. Cannot create an empty sheet."}), 400
 
-        from openpyxl.styles import PatternFill, Font, Protection
-        from openpyxl.utils import get_column_letter
+        college = College.query.filter_by(college_id=session['user_id']).first()
+        college_name = college.college_name if college else "College"
 
+        # Create Google Sheet
+        client = get_gspread_client()
+        sheet_title = f"{college_name} - Student Data - {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}"
+        spreadsheet = client.create(sheet_title)
+
+        # Share as anyone with link can edit
+        spreadsheet.share(None, perm_type='anyone', role='writer')
+
+        worksheet = spreadsheet.sheet1
+        worksheet.update_title("Students")
+
+        # Build headers
         fixed_headers = ["PRN", "FULL NAME"]
-        all_headers = fixed_headers + (custom_cols if custom_cols else [
-            "Application ID", "Scheme Name", "Category", "Status"
-        ])
+        all_headers = fixed_headers + custom_cols
 
-        locked_fill = PatternFill(start_color="FFD700", end_color="FFD700", fill_type="solid")
-        locked_font = Font(bold=True, color="000000")
+        # Build all rows in one batch
+        rows_to_write = [all_headers]
+        for student in students:
+            row = [student.prn, student.full_name] + [""] * len(custom_cols)
+            rows_to_write.append(row)
 
-        for col_idx, header in enumerate(all_headers, start=1):
-            cell = ws.cell(row=1, column=col_idx, value=header)
-            if header in fixed_headers:
-                cell.fill = locked_fill
-                cell.font = locked_font
-                cell.protection = Protection(locked=True)
-            else:
-                cell.protection = Protection(locked=False)
+        # Write data + format header + protect ranges in ONE batch call
+        worksheet.update(values=rows_to_write, range_name='A1')
 
-        for row_idx, student in enumerate(students, start=2):
-            prn_cell = ws.cell(row=row_idx, column=1, value=student.prn)
-            name_cell = ws.cell(row=row_idx, column=2, value=student.full_name)
-            prn_cell.protection = Protection(locked=True)
-            name_cell.protection = Protection(locked=True)
+        try:
+            spreadsheet.batch_update({
+                "requests": [
+                    {
+                        "repeatCell": {
+                            "range": {
+                                "sheetId": worksheet.id,
+                                "startRowIndex": 0,
+                                "endRowIndex": 1
+                            },
+                            "cell": {
+                                "userEnteredFormat": {
+                                    "backgroundColor": {"red": 0.976, "green": 0.451, "blue": 0.086},
+                                    "textFormat": {
+                                        "bold": True,
+                                        "foregroundColor": {"red": 1, "green": 1, "blue": 1}
+                                    }
+                                }
+                            },
+                            "fields": "userEnteredFormat(backgroundColor,textFormat)"
+                        }
+                    },
+                    {
+                        "addProtectedRange": {
+                            "protectedRange": {
+                                "range": {
+                                    "sheetId": worksheet.id,
+                                    "startColumnIndex": 0,
+                                    "endColumnIndex": 2
+                                },
+                                "description": "PRN and Full Name are locked",
+                                "warningOnly": False,
+                                "editors": {
+                                    "users": [],
+                                    "groups": [],
+                                    "domainUsersCanEdit": False
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "addProtectedRange": {
+                            "protectedRange": {
+                                "range": {
+                                    "sheetId": worksheet.id,
+                                    "startRowIndex": 0,
+                                    "endRowIndex": 1
+                                },
+                                "description": "Header row locked",
+                                "warningOnly": False,
+                                "editors": {
+                                    "users": [],
+                                    "groups": [],
+                                    "domainUsersCanEdit": False
+                                }
+                            }
+                        }
+                    }
+                ]
+            })
+        except Exception as batch_err:
+            print(f"Warning: batch format/protect failed: {batch_err}")
 
-            # Explicitly unlock all custom column cells for this row
-            for col_idx in range(3, len(all_headers) + 1):
-                ws.cell(row=row_idx, column=col_idx).protection = Protection(locked=False)
+                # Default name = comma-joined column names, capped at 50 chars
+        default_name = ", ".join(custom_cols)[:50]
 
-        ws.protection.sheet = True
-        ws.protection.password = "scholarsetu"
-        ws.protection.enable()
-
-        ws.column_dimensions['A'].width = 20
-        ws.column_dimensions['B'].width = 30
-        for i in range(3, len(all_headers) + 1):
-            ws.column_dimensions[get_column_letter(i)].width = 25
-
-        buffer = BytesIO()
-        wb.save(buffer)
-        buffer.seek(0)
-
-        filename = f"students_{session['user_id']}.xlsx"
-
-        return send_file(
-            buffer,
-            as_attachment=True,
-            download_name=filename,
-            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        # Save to DB
+        new_sheet = GoogleSheets(
+            college_id=session['user_id'],
+            google_sheet_url=spreadsheet.url,
+            google_sheet_id=spreadsheet.id,
+            custom_name=default_name,
+            columns_json=_json.dumps(custom_cols),
+            is_active=True
         )
+        db.session.add(new_sheet)
+        db.session.commit()
+
+        return jsonify({
+            "success": True,
+            "url": spreadsheet.url,
+            "sheet_id": spreadsheet.id,
+            "columns": custom_cols
+        })
 
     except Exception as e:
+        db.session.rollback()
+        if 'spreadsheet' in locals() and spreadsheet:
+            try:
+                client.del_spreadsheet(spreadsheet.id)
+            except Exception:
+                pass
         import traceback
-        return jsonify({"success": False, "error": str(e), "trace": traceback.format_exc()}), 500
+        return jsonify({
+            "success": False,
+            "error": str(e),
+            "trace": traceback.format_exc()
+        }), 500
 
-@admin_bp.route("/parse_excel", methods=["POST"])
-def parse_excel():
+
+@admin_bp.route("/get_all_sheets", methods=["GET"])
+def get_all_sheets():
     if 'user_id' not in session or session.get('role') != 'admin':
         return abort(401)
 
-    file = request.files.get('file')
-    if not file or not file.filename.endswith('.xlsx'):
-        return jsonify({"success": False, "message": "Please upload a valid .xlsx file"}), 400
+    sheets = GoogleSheets.query.filter_by(
+        college_id=session['user_id'],
+        is_active=True
+    ).order_by(GoogleSheets.created_at.desc()).all()
 
-    try:
-        wb = openpyxl.load_workbook(file)
-        ws = wb.active
-    except Exception:
-        return jsonify({"success": False, "message": "Could not read the Excel file"}), 400
-
-    success_count = 0
-    unmatched = []
-    skipped = []
-    rows = []  # full row data for preview table
-
-    headers = [str(cell.value).strip() if cell.value else '' for cell in ws[1]]
-
-    if 'PRN' not in headers:
-        return jsonify({"success": False, "message": "Excel file is missing required PRN column"}), 400
-
-    prn_col = headers.index('PRN')
-
-    skip_cols = {
-        'prn', 'full name', 'email', 'contact number', 'contact',
-        'department', 'year', 'verified', 'joined at'
-    }
-    custom_col_indices = [
-        (i, headers[i]) for i in range(len(headers))
-        if headers[i].strip().lower() not in skip_cols and headers[i].strip() != ''
-    ]
-
-    for row in ws.iter_rows(min_row=2, values_only=True):
-        prn = str(row[prn_col]).strip() if row[prn_col] else None
-        if not prn or prn == 'None':
-            continue
-
-        # Build a dict of all column values for the preview
-        row_data = {headers[i]: (str(row[i]).strip() if row[i] is not None else '') for i in range(len(headers))}
-
-        student = Students.query.filter_by(
-            prn=prn,
-            college_id=session['user_id']
-        ).first()
-
-        if not student:
-            unmatched.append(prn)
-            row_data['_status'] = 'unmatched'
-            rows.append(row_data)
-            continue
-
-        all_filled = all(
-            row[i] is not None and str(row[i]).strip() not in ('', 'None')
-            for i, _ in custom_col_indices
-        )
-        if not all_filled:
-            skipped.append(prn)
-            row_data['_status'] = 'skipped'
-            rows.append(row_data)
-            continue
-
-        success_count += 1
-        row_data['_status'] = 'success'
-        rows.append(row_data)
+    sheet_list = []
+    for s in sheets:
+        cols = _json.loads(s.columns_json) if s.columns_json else []
+        name = s.custom_name or (", ".join(cols)[:50] if cols else f"Sheet #{s.sheet_id}")
+        sheet_list.append({
+            "sheet_id": s.sheet_id,
+            "google_sheet_id": s.google_sheet_id,
+            "url": s.google_sheet_url,
+            "name": name,
+            "columns": cols,
+            "created_at": s.created_at.strftime("%Y-%m-%d %H:%M") if s.created_at else None,
+            "last_synced": s.last_synced.strftime("%Y-%m-%d %H:%M") if s.last_synced else None
+        })
 
     return jsonify({
         "success": True,
-        "headers": [h for h in headers if h],
-        "report": {
-            "success_count": success_count,
-            "total_rows": success_count + len(unmatched) + len(skipped),
-            "unmatched": unmatched,
-            "skipped": skipped,
-            "rows": rows
-        }
+        "count": len(sheet_list),
+        "sheets": sheet_list
     })
 
-@admin_bp.route("/confirm_excel", methods=["POST"])
-def confirm_excel():
+
+@admin_bp.route("/rename_sheet", methods=["POST"])
+def rename_sheet():
     if 'user_id' not in session or session.get('role') != 'admin':
         return abort(401)
 
-    data = request.get_json()
-    rows = data.get('rows', [])
-    if not rows:
-        return jsonify({"success": False, "message": "No rows provided to save"}), 400
+    data = request.get_json() or {}
+    sheet_id = data.get('sheet_id')
+    new_name = (data.get('name') or '').strip()
 
-    skip_cols = {
-        'prn', 'full name', 'email', 'contact number', 'contact',
-        'department', 'year', 'verified', 'joined at', '_status'
-    }
-    saved_count = 0
+    if not sheet_id:
+        return jsonify({"success": False, "message": "Sheet ID missing"}), 400
 
-    import json as _json
+    if not new_name:
+        return jsonify({"success": False, "message": "Name cannot be empty"}), 400
 
-    for row_data in rows:
-        prn = str(row_data.get('PRN', '')).strip()
-        if not prn or prn == 'None':
-            continue
+    if len(new_name) > 50:
+        return jsonify({"success": False, "message": "Name too long (max 50 chars)"}), 400
 
-        student = Students.query.filter_by(
-            prn=prn,
-            college_id=session['user_id']
-        ).first()
+    sheet = GoogleSheets.query.filter_by(
+        sheet_id=sheet_id,
+        college_id=session['user_id'],
+        is_active=True
+    ).first()
 
-        if not student:
-            continue
-
-        all_filled = True
-        extra = {}
-        for col_name, val in row_data.items():
-            if col_name.lower() not in skip_cols:
-                if val is not None and str(val).strip() not in ('', 'None'):
-                    extra[col_name] = str(val).strip()
-                else:
-                    all_filled = False
-
-        if not all_filled or not extra:
-            continue
-
-        existing = StudentScholarshipData.query.filter_by(
-            student_id=student.student_id,
-            college_id=session['user_id']
-        ).first()
-
-        if existing:
-            old_extra = _json.loads(existing.extra_data) if existing.extra_data else {}
-            old_extra.update(extra)
-            existing.extra_data = _json.dumps(old_extra)
-            existing.added_via = "excel_upload"
-        else:
-            record = StudentScholarshipData(
-                student_id=student.student_id,
-                college_id=session['user_id'],
-                application_id="",
-                category="",
-                scheme_name="",
-                status="Pending",
-                added_via="excel_upload",
-                extra_data=_json.dumps(extra)
-            )
-            db.session.add(record)
-
-        saved_count += 1
+    if not sheet:
+        return jsonify({"success": False, "message": "Sheet not found"}), 404
 
     try:
+        sheet.custom_name = new_name
+        db.session.commit()
+        return jsonify({"success": True, "name": new_name})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Database error"}), 500
+
+
+@admin_bp.route("/delete_sheet", methods=["POST"])
+def delete_sheet():
+    if 'user_id' not in session or session.get('role') != 'admin':
+        return abort(401)
+
+    data = request.get_json() or {}
+    sheet_id = data.get('sheet_id')
+
+    if not sheet_id:
+        return jsonify({"success": False, "message": "Sheet ID missing"}), 400
+
+    sheet = GoogleSheets.query.filter_by(
+        sheet_id=sheet_id,
+        college_id=session['user_id'],
+        is_active=True
+    ).first()
+
+    if not sheet:
+        return jsonify({"success": False, "message": "Sheet not found"}), 404
+
+    # Try deleting from Google Drive first
+    drive_error = None
+    try:
+        client = get_gspread_client()
+        client.del_spreadsheet(sheet.google_sheet_id)
+    except Exception as e:
+        drive_error = str(e)
+
+    # Mark as inactive in DB (soft delete)
+    try:
+        sheet.is_active = False
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({"success": False, "message": "Database error during save"}), 500
+        return jsonify({"success": False, "message": "Database error"}), 500
+
+    return jsonify({
+        "success": True,
+        "drive_deleted": drive_error is None,
+        "drive_warning": drive_error
+    })
 
 
+@admin_bp.route("/sync_sheet", methods=["POST"])
+def sync_sheet():
+    if 'user_id' not in session or session.get('role') != 'admin':
+        return abort(401)
 
-    return jsonify({"success": True, "saved": saved_count})
+    data = request.get_json() or {}
+    mode = data.get('mode', 'preview')  # 'preview' or 'confirm'
+    confirm_rows = data.get('rows', [])
+    sheet_id = data.get('sheet_id')
+
+    if sheet_id:
+        active_sheet = GoogleSheets.query.filter_by(
+            sheet_id=sheet_id,
+            college_id=session['user_id'],
+            is_active=True
+        ).first()
+    else:
+        # Fallback: use most recent active sheet
+        active_sheet = GoogleSheets.query.filter_by(
+            college_id=session['user_id'],
+            is_active=True
+        ).order_by(GoogleSheets.created_at.desc()).first()
+
+    if not active_sheet:
+        return jsonify({"success": False, "message": "No active sheet found. Create one first."}), 400
+
+    # PREVIEW MODE — fetch from Google Sheet
+    if mode == 'preview':
+        try:
+            client = get_gspread_client()
+            spreadsheet = client.open_by_key(active_sheet.google_sheet_id)
+            worksheet = spreadsheet.sheet1
+            all_values = worksheet.get_all_values()
+        except Exception as e:
+            return jsonify({"success": False, "message": f"Could not read sheet: {str(e)}"}), 500
+
+        if not all_values or len(all_values) < 2:
+            return jsonify({"success": False, "message": "Sheet is empty"}), 400
+
+        headers = [h.strip() for h in all_values[0]]
+
+        if 'PRN' not in headers:
+            return jsonify({"success": False, "message": "Sheet missing required PRN column"}), 400
+
+        prn_col = headers.index('PRN')
+
+        skip_cols = {
+            'prn', 'full name', 'email', 'contact number', 'contact',
+            'department', 'year', 'verified', 'joined at'
+        }
+        custom_col_indices = [
+            (i, headers[i]) for i in range(len(headers))
+            if headers[i].strip().lower() not in skip_cols and headers[i].strip() != ''
+        ]
+
+        success_count = 0
+        unmatched = []
+        skipped = []
+        rows = []
+
+        for row in all_values[1:]:
+            # Pad row if shorter than headers
+            while len(row) < len(headers):
+                row.append('')
+
+            prn = str(row[prn_col]).strip() if row[prn_col] else None
+            if not prn:
+                continue
+
+            row_data = {headers[i]: str(row[i]).strip() for i in range(len(headers))}
+
+            student = Students.query.filter_by(
+                prn=prn,
+                college_id=session['user_id']
+            ).first()
+
+            if not student:
+                unmatched.append(prn)
+                row_data['_status'] = 'unmatched'
+                rows.append(row_data)
+                continue
+
+            # Check if AT LEAST ONE custom column is filled
+            any_filled = any(
+                row[i] is not None and str(row[i]).strip() != ''
+                for i, _ in custom_col_indices
+            )
+            if not any_filled:
+                skipped.append(prn)
+                row_data['_status'] = 'skipped'
+                rows.append(row_data)
+                continue
+
+            success_count += 1
+            row_data['_status'] = 'success'
+            rows.append(row_data)
+
+        return jsonify({
+            "success": True,
+            "headers": [h for h in headers if h],
+            "report": {
+                "success_count": success_count,
+                "total_rows": success_count + len(unmatched) + len(skipped),
+                "unmatched": unmatched,
+                "skipped": skipped,
+                "rows": rows
+            }
+        })
+
+    # CONFIRM MODE — save to DB
+    elif mode == 'confirm':
+        if not confirm_rows:
+            return jsonify({"success": False, "message": "No rows to save"}), 400
+
+        skip_cols = {
+            'prn', 'full name', 'email', 'contact number', 'contact',
+            'department', 'year', 'verified', 'joined at', '_status'
+        }
+        saved_count = 0
+
+        for row_data in confirm_rows:
+            prn = str(row_data.get('PRN', '')).strip()
+            if not prn:
+                continue
+
+            student = Students.query.filter_by(
+                prn=prn,
+                college_id=session['user_id']
+            ).first()
+
+            if not student:
+                continue
+
+            extra = {}
+            for col_name, val in row_data.items():
+                if col_name.lower() not in skip_cols:
+                    if val is not None and str(val).strip() != '':
+                        extra[col_name] = str(val).strip()
+
+            # Save if at least one column has data
+            if not extra:
+                continue
+
+            existing = StudentScholarshipData.query.filter_by(
+                student_id=student.student_id,
+                college_id=session['user_id']
+            ).first()
+
+            if existing:
+                old_extra = _json.loads(existing.extra_data) if existing.extra_data else {}
+                old_extra.update(extra)
+                existing.extra_data = _json.dumps(old_extra)
+                existing.added_via = "google_sheet"
+            else:
+                record = StudentScholarshipData(
+                    student_id=student.student_id,
+                    college_id=session['user_id'],
+                    application_id="",
+                    category="",
+                    scheme_name="",
+                    status="Pending",
+                    added_via="google_sheet",
+                    extra_data=_json.dumps(extra)
+                )
+                db.session.add(record)
+
+            saved_count += 1
+
+        try:
+            active_sheet.last_synced = datetime.utcnow()
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"success": False, "message": "Database error"}), 500
+
+        return jsonify({"success": True, "saved": saved_count})
+
+    return jsonify({"success": False, "message": "Invalid mode"}), 400
+
 
 @admin_bp.route("/export_data", methods=["GET"])
 def export_data():
@@ -669,7 +879,6 @@ def export_data():
 
     students = query.order_by(Students.student_id.asc()).all()
 
-    import json as _json
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
 
@@ -792,7 +1001,6 @@ def delete_column():
     col_name = data.get('column', '').strip()
     if not col_name:
         return jsonify({"success": False})
-    import json as _json
     records = StudentScholarshipData.query.filter_by(college_id=session['user_id']).all()
     try:
         for record in records:

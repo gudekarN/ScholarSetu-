@@ -158,4 +158,17 @@ class NoticeReads(db.Model):
     read_id = db.Column(db.Integer, primary_key=True)
     notice_id = db.Column(db.Integer, db.ForeignKey('notices.notice_id'), nullable=False)
     student_id = db.Column(db.Integer, db.ForeignKey('students.student_id'), nullable=False)
-    read_at = db.Column(db.DateTime, default=datetime.utcnow)
+    read_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class GoogleSheets(db.Model):
+    __tablename__ = "google_sheets"
+
+    sheet_id = db.Column(db.Integer, primary_key=True)
+    college_id = db.Column(db.Integer, db.ForeignKey('colleges.college_id'), nullable=False)
+    google_sheet_url = db.Column(db.String(500), nullable=False)
+    google_sheet_id = db.Column(db.String(200), nullable=False)
+    custom_name = db.Column(db.String(100), nullable=True)
+    columns_json = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_synced = db.Column(db.DateTime, nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)

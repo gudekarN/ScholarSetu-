@@ -524,22 +524,28 @@ function genRenameCol(idx) {
 
 
 /* ══════════════════════════════════
-   UPLOAD EXCEL
+   SYNC SHEET — CONFIRM SAVE
 ══════════════════════════════════ */
 
 async function upConfirm() {
     const btn = document.getElementById('up-confirm-btn');
     if (!btn) return;
 
-    const originalText = btn.textContent;
-    btn.textContent = 'Saving…';
+    const successRows = pendingRows.filter(r => r._status === 'success');
+    if (successRows.length === 0) {
+        gToast('⚠️ No valid rows to save.');
+        return;
+    }
+
+    const originalText = btn.innerHTML;
+    btn.innerHTML = `<svg style="width:14px;height:14px;animation:spin 1s linear infinite;vertical-align:middle;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Saving…`;
     btn.disabled = true;
 
     try {
-        const resp = await fetch('/admin/confirm_excel', {
+        const resp = await fetch('/admin/sync_sheet', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rows: pendingRows.filter(r => r._status === 'success') })
+            body: JSON.stringify({ mode: 'confirm', rows: successRows, sheet_id: currentSyncSheetId })
         });
         const data = await resp.json();
 
@@ -548,18 +554,15 @@ async function upConfirm() {
             pendingRows = [];
             const resultEl = document.getElementById('upload-result');
             if (resultEl) resultEl.style.display = 'none';
-            const zoneTitle = document.querySelector('#upload-zone .upload-zone-title');
-            if (zoneTitle) zoneTitle.textContent = 'Drop your .xlsx file here';
-
-            // Optionally, reload the student data to reflect changes
             loadStudentData();
+            loadAllSheets();
         } else {
-            gToast('❌ Save failed. Please try again.');
+            gToast('❌ Save failed: ' + (data.message || 'Please try again.'));
         }
     } catch (err) {
         gToast('❌ Save failed. Please check your connection.');
     } finally {
-        btn.textContent = originalText;
+        btn.innerHTML = originalText;
         btn.disabled = false;
     }
 }
@@ -702,67 +705,281 @@ document.addEventListener('DOMContentLoaded', () => {
     loadStudentData();
 });
 
-// ── GENERATE EXCEL ───────────────────────────────────────────────────────────
+// ── CREATE GOOGLE SHEET ───────────────────────────────────────────────────────
 
-function generateExcel() {
-    // Read custom column names from the UI column list
+async function createSheet() {
+    const btn = document.getElementById('gen-create-sheet-btn');
+    if (!btn) return;
+
     const colItems = document.querySelectorAll('#gen-col-list .custom-col-item span');
     const customCols = Array.from(colItems).map(el => el.textContent.trim()).filter(Boolean);
 
-    // Build query string with custom cols
-    const params = new URLSearchParams();
-    customCols.forEach(col => params.append('cols', col));
+    if (customCols.length === 0) {
+        if (!confirm('No custom columns added. Create sheet with default columns (Application ID, Scheme Name, Category, Status)?')) {
+            return;
+        }
+    }
 
-    const url = '/admin/generate_excel' + (customCols.length ? '?' + params.toString() : '');
+    // Multi-sheet mode — no overwrite prompt needed
 
-    // Trigger file download
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = '';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-}
-
-// ── UPLOAD EXCEL ─────────────────────────────────────────────────────────────
-
-let pendingRows = [];
-
-async function uploadExcel(file) {
-    if (!file) return;
-
-    const formData = new FormData();
-    formData.append('file', file);
-
-    // Show loading state
-    const zone = document.getElementById('upload-zone');
-    if (zone) zone.querySelector('.upload-zone-title').textContent = 'Uploading…';
+    const originalText = btn.innerHTML;
+    btn.innerHTML = `<svg style="width:15px;height:15px;animation:spin 1s linear infinite;vertical-align:middle;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Creating…`;
+    btn.disabled = true;
 
     try {
-        const resp = await fetch('/admin/parse_excel', {
+        const resp = await fetch('/admin/generate_sheet', {
             method: 'POST',
-            body: formData
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cols: customCols })
+        });
+        const data = await resp.json();
+
+        if (data.success) {
+            gToast('✅ Google Sheet created successfully!');
+            sessionStorage.removeItem(SHEETS_CACHE_KEY);
+            loadAllSheets(true);
+        } else {
+            gToast('❌ Failed to create sheet: ' + (data.error || 'Unknown error'));
+        }
+    } catch (err) {
+        gToast('❌ Network error. Please try again.');
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+}
+
+// ── LOAD ALL ACTIVE SHEETS ────────────────────────────────────────────────────
+
+let activeSheets = [];
+const SHEETS_CACHE_KEY = 'scholarsetu_sheets_cache';
+
+async function loadAllSheets(forceRefresh = false) {
+    try {
+        // Use cache if available and not forcing refresh
+        if (!forceRefresh) {
+            const cached = sessionStorage.getItem(SHEETS_CACHE_KEY);
+            if (cached) {
+                try {
+                    activeSheets = JSON.parse(cached);
+                    renderSheetsList('sheets-list-manage', 'manage');
+                    renderSheetsList('sheets-list-sync', 'sync');
+                    updateSheetsMeta();
+                    return;
+                } catch {
+                    sessionStorage.removeItem(SHEETS_CACHE_KEY);
+                }
+            }
+        }
+
+        const resp = await fetch('/admin/get_all_sheets');
+        const data = await resp.json();
+
+        if (!data.success) return;
+
+        activeSheets = data.sheets || [];
+        sessionStorage.setItem(SHEETS_CACHE_KEY, JSON.stringify(activeSheets));
+        renderSheetsList('sheets-list-manage', 'manage');
+        renderSheetsList('sheets-list-sync', 'sync');
+        updateSheetsMeta();
+    } catch (err) {
+        console.error('Failed to load sheets:', err);
+    }
+}
+
+function updateSheetsMeta() {
+    // Warning at 5+ sheets
+    const warning = document.getElementById('sheets-warning');
+    const warningText = document.getElementById('sheets-warning-text');
+    if (warning && warningText) {
+        if (activeSheets.length >= 5) {
+            warning.style.display = 'block';
+            warningText.textContent = `You have ${activeSheets.length} active sheets. Consider deleting old ones after syncing.`;
+        } else {
+            warning.style.display = 'none';
+        }
+    }
+    const noMsg = document.getElementById('no-sheets-msg-manage');
+    if (noMsg) noMsg.style.display = activeSheets.length === 0 ? 'block' : 'none';
+    const noSyncMsg = document.getElementById('no-active-sheet-msg');
+    if (noSyncMsg) noSyncMsg.style.display = activeSheets.length === 0 ? 'block' : 'none';
+}
+
+function renderSheetsList(containerId, mode) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (activeSheets.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = activeSheets.map(s => sheetCardHtml(s, mode)).join('');
+
+    // Wire events for this container
+    container.querySelectorAll('[data-action]').forEach(btn => {
+        const action = btn.dataset.action;
+        const sheetId = parseInt(btn.dataset.sheetId);
+        if (action === 'copy') btn.addEventListener('click', () => copySheetLink(sheetId));
+        else if (action === 'rename') btn.addEventListener('click', () => renameSheetPrompt(sheetId));
+        else if (action === 'delete') btn.addEventListener('click', () => deleteSheetConfirm(sheetId));
+        else if (action === 'sync') btn.addEventListener('click', () => syncSpecificSheet(sheetId));
+    });
+}
+
+function sheetCardHtml(s, mode) {
+    const safeName = escHtml(s.name);
+    const safeUrl = escHtml(s.url);
+    const lastSyncedTxt = s.last_synced ? `Last synced: ${s.last_synced}` : 'Never synced';
+
+    const actionButtons = mode === 'sync'
+        ? `<button class="btn-saffron" data-action="sync" data-sheet-id="${s.sheet_id}" style="padding:8px 18px; display:inline-flex; align-items:center; gap:6px;">
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:13px;height:13px;">
+                 <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                 <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+             </svg>
+             Sync Now
+           </button>`
+        : `<button class="btn-ghost" data-action="copy" data-sheet-id="${s.sheet_id}" style="padding:8px 14px;">📋 Copy Link</button>
+           <a href="${safeUrl}" target="_blank" class="btn-saffron" style="padding:8px 14px;">Open Sheet ↗</a>`;
+
+    return `
+    <div class="sheet-card" style="background:var(--white); border:1.5px solid var(--saffron); border-radius:12px; padding:16px 18px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                <span style="font-size:15px; font-weight:700; color:var(--text-dark); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;" title="${safeName}">✅ ${safeName}</span>
+                <button data-action="rename" data-sheet-id="${s.sheet_id}" style="background:none; border:none; cursor:pointer; font-size:14px; padding:2px 4px;" title="Rename">✏️</button>
+            </div>
+            <span style="font-size:12px; color:var(--text-muted); white-space:nowrap;">Created: ${s.created_at || ''}</span>
+        </div>
+        <input type="text" readonly value="${safeUrl}" style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:7px; font-size:12.5px; background:#f9f9f7; font-family:'DM Mono',monospace; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                ${actionButtons}
+                <span style="font-size:11.5px; color:var(--text-muted); margin-left:4px;">${lastSyncedTxt}</span>
+            </div>
+            <button data-action="delete" data-sheet-id="${s.sheet_id}" style="background:none; border:1px solid #fecaca; color:#dc2626; border-radius:7px; padding:6px 10px; cursor:pointer; font-size:14px;" title="Delete sheet">🗑️</button>
+        </div>
+    </div>`;
+}
+
+function copySheetLink(sheetId) {
+    const s = activeSheets.find(x => x.sheet_id === sheetId);
+    if (!s) return;
+    navigator.clipboard.writeText(s.url).then(() => {
+        gToast('✅ Link copied to clipboard!');
+    }).catch(() => {
+        gToast('❌ Copy failed. Please copy manually.');
+    });
+}
+
+function renameSheetPrompt(sheetId) {
+    const s = activeSheets.find(x => x.sheet_id === sheetId);
+    if (!s) return;
+
+    const newName = prompt('Rename sheet (max 50 characters):', s.name);
+    if (newName === null) return;
+
+    const trimmed = newName.trim();
+    if (!trimmed) {
+        gToast('⚠️ Name cannot be empty.');
+        return;
+    }
+    if (trimmed.length > 50) {
+        gToast('⚠️ Name too long (max 50 characters).');
+        return;
+    }
+    if (trimmed === s.name) return;
+
+    fetch('/admin/rename_sheet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheet_id: sheetId, name: trimmed })
+    })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                gToast('✅ Sheet renamed.');
+                sessionStorage.removeItem(SHEETS_CACHE_KEY);
+                loadAllSheets(true);
+            } else {
+                gToast('❌ ' + (data.message || 'Rename failed.'));
+            }
+        })
+        .catch(() => gToast('❌ Network error.'));
+}
+
+function deleteSheetConfirm(sheetId) {
+    const s = activeSheets.find(x => x.sheet_id === sheetId);
+    if (!s) return;
+
+    if (!confirm(`Delete "${s.name}"?\n\nThis will:\n• Remove the sheet from Google Drive\n• Break the shared link (students can't edit anymore)\n• Keep any synced data in Student Data tab\n\nContinue?`)) return;
+
+    fetch('/admin/delete_sheet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheet_id: sheetId })
+    })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                if (data.drive_deleted) {
+                    gToast('✅ Sheet deleted successfully.');
+                } else {
+                    gToast('⚠️ Removed from ScholarSetu, but Google Drive delete failed.');
+                }
+                sessionStorage.removeItem(SHEETS_CACHE_KEY);
+                loadAllSheets(true);
+            } else {
+                gToast('❌ ' + (data.message || 'Delete failed.'));
+            }
+        })
+        .catch(() => gToast('❌ Network error.'));
+}
+
+let currentSyncSheetId = null;
+
+async function syncSpecificSheet(sheetId) {
+    currentSyncSheetId = sheetId;
+    const btn = document.querySelector(`[data-action="sync"][data-sheet-id="${sheetId}"]`);
+    if (!btn) return;
+
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = `<svg style="width:13px;height:13px;animation:spin 1s linear infinite;vertical-align:middle;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Syncing…`;
+    btn.disabled = true;
+
+    try {
+        const resp = await fetch('/admin/sync_sheet', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'preview', sheet_id: sheetId })
         });
         const data = await resp.json();
 
         if (!data.success) {
-            alert(data.message || 'Upload failed. Please try again.');
+            gToast('❌ ' + (data.message || 'Sync failed.'));
             return;
         }
 
-        renderUploadReport(file.name, data.report, data.headers);
-
+        const s = activeSheets.find(x => x.sheet_id === sheetId);
+        const name = s ? s.name : 'Google Sheet';
+        renderUploadReport(name, data.report, data.headers);
     } catch (err) {
-        alert('Upload failed. Please check your connection and try again.');
+        gToast('❌ Sync failed. Please check your connection.');
     } finally {
-        if (zone) zone.querySelector('.upload-zone-title').textContent = 'Drop your .xlsx file here';
+        btn.innerHTML = originalHtml;
+        btn.disabled = false;
     }
 }
 
+// ── PENDING ROWS BUFFER ───────────────────────────────────────────────────────
+
+let pendingRows = [];
+
 function renderUploadReport(filename, report, headers) {
-    // Show filename
+    // Show sync source
     const fnEl = document.getElementById('upload-filename');
-    if (fnEl) fnEl.textContent = `${filename} · ${report.total_rows} rows detected`;
+    if (fnEl) fnEl.textContent = `${filename} · ${report.total_rows} rows fetched`;
 
     // Update metric cards
     const cards = document.querySelectorAll('.upload-metric-card');
@@ -866,7 +1083,7 @@ function openManageCols() {
     const colList = document.getElementById('col-list');
     const colEmpty = document.getElementById('col-empty');
     if (!colList || !colEmpty) return;
-    
+
     colList.innerHTML = '';
 
     if (extraHeaders.length === 0) {
@@ -917,4 +1134,16 @@ function confirmDeleteCol(key, rowEl) {
         }
     };
 }
-
+
+
+
+// ── GOOGLE SHEETS BUTTON BINDINGS ─────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Create Sheet button
+    const createBtn = document.getElementById('gen-create-sheet-btn');
+    if (createBtn) createBtn.addEventListener('click', createSheet);
+
+    // Load all sheets on page load
+    loadAllSheets(true);
+});

@@ -49,3 +49,8 @@ migrations/versions/
 *.pyc
 *.pyo
 migrations/versions/*.pyc
+
+# Google OAuth secrets (NEVER commit)
+credentials.json
+token.json
+google_service_account.json

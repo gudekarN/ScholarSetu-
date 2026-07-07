@@ -15,7 +15,9 @@
     color: var(--navy);
 }
 
-.section-head .head-icon { font-size: 20px; }
+.section-head .head-icon {
+    font-size: 20px;
+}
 
 /* ═══════════════════════════════════════
    NOTICE BOARD — Post Form
@@ -79,7 +81,9 @@
     background: var(--saffron-pale2);
 }
 
-.type-card-icon { font-size: 22px; }
+.type-card-icon {
+    font-size: 22px;
+}
 
 .type-card-label {
     font-size: 12.5px;
@@ -87,27 +91,33 @@
     color: var(--text-muted);
 }
 
-.type-radio-label input:checked + .type-card {
+.type-radio-label input:checked+.type-card {
     border-color: transparent;
     background: var(--saffron-pale);
     box-shadow: 0 0 0 2px var(--saffron);
 }
 
-.type-radio-label input:checked + .type-card .type-card-label { color: var(--saffron); }
+.type-radio-label input:checked+.type-card .type-card-label {
+    color: var(--saffron);
+}
 
-.type-radio-label.t-high input:checked + .type-card {
+.type-radio-label.t-high input:checked+.type-card {
     background: var(--red-pale);
     box-shadow: 0 0 0 2px var(--red);
 }
 
-.type-radio-label.t-high input:checked + .type-card .type-card-label { color: var(--red); }
+.type-radio-label.t-high input:checked+.type-card .type-card-label {
+    color: var(--red);
+}
 
-.type-radio-label.t-general input:checked + .type-card {
+.type-radio-label.t-general input:checked+.type-card {
     background: rgba(107, 114, 128, .08);
     box-shadow: 0 0 0 2px #9CA3AF;
 }
 
-.type-radio-label.t-general input:checked + .type-card .type-card-label { color: #6B7280; }
+.type-radio-label.t-general input:checked+.type-card .type-card-label {
+    color: #6B7280;
+}
 
 /* Form fields */
 .form-row {
@@ -149,7 +159,9 @@
 }
 
 .form-input::placeholder,
-.form-textarea::placeholder { color: var(--text-light); }
+.form-textarea::placeholder {
+    color: var(--text-light);
+}
 
 .form-textarea {
     resize: vertical;
@@ -158,8 +170,13 @@
 }
 
 /* Conditional fields */
-.field-conditional { display: none; }
-.field-conditional.visible { display: block; }
+.field-conditional {
+    display: none;
+}
+
+.field-conditional.visible {
+    display: block;
+}
 
 /* Info badge */
 .info-badge {
@@ -177,7 +194,9 @@
     animation: fadeUp .22s ease;
 }
 
-.info-badge.show { display: flex; }
+.info-badge.show {
+    display: flex;
+}
 
 .info-badge svg {
     width: 16px;
@@ -224,7 +243,9 @@
     animation: fadeUp .25s ease;
 }
 
-.post-success-toast.show { display: flex; }
+.post-success-toast.show {
+    display: flex;
+}
 
 /* Badges */
 .badge {
@@ -345,7 +366,9 @@
     color: var(--navy);
 }
 
-.modal-body { padding: 20px 24px; }
+.modal-body {
+    padding: 20px 24px;
+}
 
 .modal-grid {
     display: grid;
@@ -413,8 +436,22 @@
     transition: var(--transition);
 }
 
-.btn-red-ghost:hover { background: var(--red-pale); }
+.btn-red-ghost:hover {
+    background: var(--red-pale);
+}
 
 @media (max-width: 480px) {
-    .modal-grid { grid-template-columns: 1fr; }
+    .modal-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }

@@ -18,3 +18,7 @@ class Config:
     MAIL_DEFAULT_SENDER = ("ScholarSetu", "gudekarnihar96@gmail.com")
     MAIL_SENDER_EMAIL = os.getenv("MAIL_SENDER_EMAIL", "noreply@scholarsetu.in")
     MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "ScholarSetu")
+
+    # Google Sheets OAuth
+    GOOGLE_OAUTH_CREDENTIALS = os.getenv("GOOGLE_OAUTH_CREDENTIALS", "credentials.json")
+    GOOGLE_OAUTH_TOKEN = os.getenv("GOOGLE_OAUTH_TOKEN", "token.json")

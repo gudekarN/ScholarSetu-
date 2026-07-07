@@ -115,11 +115,11 @@
             <button class="sidebar-btn" id="sb-students" aria-label="Student Data">
                 <span class="sidebar-icon">👥</span> Student Data
             </button>
-            <button class="sidebar-btn" id="sb-generate" aria-label="Generate Excel">
-                <span class="sidebar-icon">📊</span> Generate Excel
+            <button class="sidebar-btn" id="sb-generate" aria-label="Manage Sheet">
+                <span class="sidebar-icon">📊</span> Manage Sheet
             </button>
-            <button class="sidebar-btn" id="sb-upload" aria-label="Upload Excel">
-                <span class="sidebar-icon">📤</span> Upload Excel
+            <button class="sidebar-btn" id="sb-upload" aria-label="Sync Sheet Data">
+                <span class="sidebar-icon">📤</span> Sync Sheet Data
             </button>
             <button class="sidebar-btn" id="sb-export" aria-label="Export Data">
                 <span class="sidebar-icon">💾</span> Export Data
@@ -376,17 +376,17 @@
                 </div>
             </div>
 
-            <!-- ─── TAB: GENERATE EXCEL ─── -->
+            <!-- ─── TAB: MANAGE SHEET ─── -->
             <section class="tab-panel" id="panel-generate" role="tabpanel">
-                <h2 class="panel-heading">Generate Student Excel Sheet</h2>
-                <p class="panel-sub">PRN and FULL NAME are pre-filled and locked. Add the extra columns you need, then
-                    click Download.</p>
+                <h2 class="panel-heading">Manage Google Sheet</h2>
+                <p class="panel-sub">Create a live Google Sheet with PRN and FULL NAME pre-filled. Students fill their
+                    rows in real-time. Share one link — no back-and-forth files.</p>
 
                 <div class="locked-pills">
                     <span class="locked-pill">🔒 PRN</span>
                     <span class="locked-pill">🔒 FULL NAME</span>
                 </div>
-                <p class="locked-note">These columns are auto-populated and cannot be moved or removed.</p>
+                <p class="locked-note">These columns are auto-populated. Students only fill custom columns you add.</p>
 
                 <div class="col-builder-card">
                     <div class="col-builder-title">Add Custom Columns</div>
@@ -413,49 +413,51 @@
                     <p class="gen-info-bar">Each custom column header has a ✍️ icon — click it to rename inline.</p>
                 </div>
 
-                <button class="btn-saffron" id="gen-download-btn"
+                <button class="btn-saffron" id="gen-create-sheet-btn"
                     style="display:inline-flex;align-items:center;gap:8px;padding:12px 28px;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
                         style="width:16px;height:16px;">
-                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-                        <polyline points="7 10 12 15 17 10" />
-                        <line x1="12" y1="15" x2="12" y2="3" />
+                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="9" y1="15" x2="15" y2="15" />
                     </svg>
-                    Download Excel Sheet
+                    Create Google Sheet
                 </button>
-                <p style="font-size:12.5px;color:var(--text-muted);margin-top:10px;">📝 Share this file with students.
-                    They fill in the empty columns and return it to you.</p>
+                <p style="font-size:12.5px;color:var(--text-muted);margin-top:10px;">📝 A new sheet will be created and
+                    shared as "anyone with link can edit". Distribute the link via WhatsApp/Email.</p>
+
+                <div id="active-sheets-section" style="margin-top:24px;">
+                    <div id="sheets-warning"
+                        style="display:none; background:#fef3c7; border:1px solid #f59e0b; border-radius:10px; padding:12px 16px; margin-bottom:14px; color:#92400e; font-size:13px;">
+                        ⚠️ <span id="sheets-warning-text"></span>
+                    </div>
+                    <div id="sheets-list-manage"></div>
+                    <div id="no-sheets-msg-manage"
+                        style="display:none; text-align:center; padding:24px; color:var(--text-muted); font-size:14px; border:1.5px dashed var(--border); border-radius:12px;">
+                        No active sheets yet. Click <strong>Create Google Sheet</strong> above to get started.
+                    </div>
+                </div>
             </section>
 
-            <!-- ─── TAB: UPLOAD EXCEL ─── -->
+            <!-- ─── TAB: SYNC SHEET DATA ─── -->
             <section class="tab-panel" id="panel-upload" role="tabpanel">
-                <h2 class="panel-heading">Upload Filled Student Excel</h2>
-                <p class="panel-sub">Upload the Excel sheet that students have filled. The system matches each row by
-                    PRN and updates records.</p>
+                <h2 class="panel-heading">Sync Google Sheet Data</h2>
+                <p class="panel-sub">Pick a sheet below and click Sync Now. Review the preview, then confirm to save
+                    into the database.</p>
 
-                <input type="file" id="upload-file-input" accept=".xlsx" style="display:none">
-
-                <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-label="Upload .xlsx file">
-                    <div class="upload-zone-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                            stroke-linecap="round">
-                            <polyline points="16 16 12 12 8 16" />
-                            <line x1="12" y1="12" x2="12" y2="21" />
-                            <path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3" />
-                        </svg>
-                    </div>
-                    <div class="upload-zone-title" id="upload-zone-title">Drop your .xlsx file here</div>
-                    <div>or <span class="upload-zone-link">click to browse files</span></div>
-                    <div class="upload-zone-note">Accepted: .xlsx only</div>
+                <div id="no-active-sheet-msg"
+                    style="display:none; background:#fef3c7; border:1px solid #f59e0b; border-radius:10px; padding:16px 20px; color:#92400e; font-size:14px;">
+                    ⚠️ No active Google Sheet found. Please create one first from the <strong>Manage Sheet</strong> tab.
                 </div>
 
+                <div id="sheets-list-sync"></div>
+
                 <div class="upload-result" id="upload-result">
-                    <div class="upload-filename" id="upload-filename">No file uploaded yet · Ready to receive data
-                    </div>
+                    <div class="upload-filename" id="upload-filename">No sync performed yet</div>
                     <div class="upload-metrics">
                         <div class="upload-metric-card green">
                             <div class="upload-metric-val">0</div>
-                            <div class="upload-metric-label">✅ Records Updated</div>
+                            <div class="upload-metric-label">✅ Records Ready</div>
                         </div>
                         <div class="upload-metric-card amber">
                             <div class="upload-metric-val">0</div>
@@ -466,11 +468,11 @@
                             <div class="upload-metric-label">⏭ Rows Skipped</div>
                         </div>
                     </div>
-                    <button class="unmatched-toggle" id="unmatched-toggle">View Unmatched PRNs ▼</button>
-                    <div class="unmatched-list" id="unmatched-list">
-                    </div>
+                    <button class="unmatched-toggle" id="unmatched-toggle" style="display:none;">View Unmatched PRNs
+                        ▼</button>
+                    <div class="unmatched-list" id="unmatched-list"></div>
                     <div class="upload-action-row">
-                        <button class="btn-saffron" id="up-confirm-btn">Confirm &amp; Apply to Database</button>
+                        <button class="btn-saffron" id="up-confirm-btn">Confirm &amp; Save to Database</button>
                     </div>
                 </div>
             </section>
@@ -572,8 +574,7 @@
                 <div class="invite-link-card">
                     <div class="active-link-label">🟢 Active Link · Academic Year 2025–26</div>
                     <div class="invite-link-row">
-                        <input class="invite-link-input" id="invite-link-val" type="text" readonly
-                            value="">
+                        <input class="invite-link-input" id="invite-link-val" type="text" readonly value="">
                         <button class="btn-saffron" id="invite-copy-btn"
                             style="display:inline-flex;align-items:center;gap:6px;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -658,7 +659,7 @@
         <button class="bottom-tab-btn" id="btb-students" aria-label="Students">
             <span class="btb-icon">👥</span> Students
         </button>
-        <button class="bottom-tab-btn" id="btb-generate" aria-label="Generate Excel">
+        <button class="bottom-tab-btn" id="btb-generate" aria-label="Manage Sheet">
             <span class="btb-icon">📊</span> Excel
         </button>
         <button class="bottom-tab-btn" id="btb-upload" aria-label="Upload">
