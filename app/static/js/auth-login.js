@@ -5,6 +5,10 @@ window.switchTab = function (which) {
     document.getElementById('panel-' + t).classList.toggle('active', t === which);
   });
   window.hideError();
+  // Silently update URL so refresh and error-redirects land on the right tab
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', which);
+  history.replaceState(null, '', url);
 };
 
 const EYE_OPEN = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
@@ -70,6 +74,8 @@ document.addEventListener('DOMContentLoaded', function () {
     'pending': 'Your account is pending activation. Please contact your college admin.',
     'college_inactive': '⚠️ Your college is currently deactivated. Please contact your administrator.'
   };
+
+  // Tab is already set correctly by server — no JS switching needed on load
 
   if (errorParam) {
     if (errorMessages[errorParam]) {

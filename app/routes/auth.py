@@ -20,7 +20,8 @@ auth_bp = Blueprint('auth', __name__, url_prefix="/auth")
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
-        return render_template("login.html")
+        active_tab = request.args.get('tab', 'student')
+        return render_template("login.html", active_tab=active_tab)
 
     if request.method == "POST":
         email = request.form.get('email')
@@ -38,13 +39,13 @@ def login():
 
                 if decrypted_password:
                     if college.status != True:
-                        return redirect(url_for('auth.login') + '?error=pending')
+                        return redirect(url_for('auth.login') + '?error=pending&tab=admin')
 
                     session['user_id'] = college.college_id
                     session['role'] = role
                     return redirect(url_for('admin.dashboard'))
 
-            return redirect(url_for('auth.login') + '?error=1')
+            return redirect(url_for('auth.login') + '?error=1&tab=admin')
 
         if role == 'student':
             student = Students.query.filter_by(email=email).first()
@@ -54,18 +55,18 @@ def login():
 
                 if decrypted_password:
                     if not student.is_verified:
-                        return redirect(url_for('auth.login') + '?error=pending')
+                        return redirect(url_for('auth.login') + '?error=pending&tab=student')
 
                     # Check if student's college is active
                     student_college = College.query.filter_by(college_id=student.college_id).first()
                     if not student_college or not student_college.status:
-                        return redirect(url_for('auth.login') + '?error=college_inactive')
+                        return redirect(url_for('auth.login') + '?error=college_inactive&tab=student')
 
                     session['user_id'] = student.student_id
                     session['role'] = role
                     return redirect(url_for('student.dashboard'))
 
-            return redirect(url_for('auth.login') + '?error=1')
+            return redirect(url_for('auth.login') + '?error=1&tab=student')
 
         if role == "superadmin":
             if email == os.getenv("SUPERADMIN_EMAIL") and password == os.getenv("SUPERADMIN_PASSWORD"):

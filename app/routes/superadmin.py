@@ -1,6 +1,6 @@
 from flask import session
 from flask import render_template, redirect, url_for, make_response
-from app.models import SecretKeys, College, StepReports, Students
+from app.models import SecretKeys, College, StepReports, Students, Notices, InviteTokens
 from flask import jsonify
 from flask import request
 from flask import Blueprint
@@ -31,7 +31,30 @@ def dashboard():
         else:
             sa_initials = name_part[:2].upper()
 
-    response = make_response(render_template("superadmin.html", sa_email=sa_email, sa_initials=sa_initials))
+    from app.utils import get_academic_year
+
+    current_year = get_academic_year()
+    year_start = int(current_year.split("-")[0])
+    next_year = f"{year_start + 1}-{str(year_start + 2)[-2:]}"
+
+    total_colleges = College.query.filter_by(status=True).count()
+    total_students = Students.query.count()
+    fourth_year_students = Students.query.filter_by(year="4").count()
+    active_notices = Notices.query.filter_by(is_active=True).count()
+    active_invites = InviteTokens.query.filter_by(is_active=True).count()
+
+    response = make_response(render_template(
+        "superadmin.html",
+        sa_email=sa_email,
+        sa_initials=sa_initials,
+        current_year=current_year,
+        next_year=next_year,
+        total_colleges=total_colleges,
+        total_students=total_students,
+        fourth_year_students=fourth_year_students,
+        active_notices=active_notices,
+        active_invites=active_invites
+    ))
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"

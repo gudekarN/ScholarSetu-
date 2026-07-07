@@ -231,7 +231,6 @@ def get_students():
 
     data=[]
 
-    import json as _json
     for student in db_students:
         scholarship = StudentScholarshipData.query.filter_by(
             student_id=student.student_id,
@@ -470,71 +469,55 @@ def generate_sheet():
             row = [student.prn, student.full_name] + [""] * len(custom_cols)
             rows_to_write.append(row)
 
-        # Write data + format header + protect ranges in ONE batch call
         worksheet.update(values=rows_to_write, range_name='A1')
 
+                # Format header row (bold + saffron background)
+        worksheet.format('1:1', {
+            "backgroundColor": {"red": 0.976, "green": 0.451, "blue": 0.086},
+            "textFormat": {"bold": True, "foregroundColor": {"red": 1, "green": 1, "blue": 1}}
+        })
+
+        # Protect columns A (PRN) and B (FULL NAME) — only owner can edit
         try:
             spreadsheet.batch_update({
-                "requests": [
-                    {
-                        "repeatCell": {
+                "requests": [{
+                    "addProtectedRange": {
+                        "protectedRange": {
+                            "range": {
+                                "sheetId": worksheet.id,
+                                "startColumnIndex": 0,
+                                "endColumnIndex": 2
+                            },
+                            "description": "PRN and Full Name are locked",
+                            "warningOnly": False,
+                            "editors": {
+                                "users": [],
+                                "groups": [],
+                                "domainUsersCanEdit": False
+                            }
+                        }
+                    }
+                }, {
+                    "addProtectedRange": {
+                        "protectedRange": {
                             "range": {
                                 "sheetId": worksheet.id,
                                 "startRowIndex": 0,
                                 "endRowIndex": 1
                             },
-                            "cell": {
-                                "userEnteredFormat": {
-                                    "backgroundColor": {"red": 0.976, "green": 0.451, "blue": 0.086},
-                                    "textFormat": {
-                                        "bold": True,
-                                        "foregroundColor": {"red": 1, "green": 1, "blue": 1}
-                                    }
-                                }
-                            },
-                            "fields": "userEnteredFormat(backgroundColor,textFormat)"
-                        }
-                    },
-                    {
-                        "addProtectedRange": {
-                            "protectedRange": {
-                                "range": {
-                                    "sheetId": worksheet.id,
-                                    "startColumnIndex": 0,
-                                    "endColumnIndex": 2
-                                },
-                                "description": "PRN and Full Name are locked",
-                                "warningOnly": False,
-                                "editors": {
-                                    "users": [],
-                                    "groups": [],
-                                    "domainUsersCanEdit": False
-                                }
-                            }
-                        }
-                    },
-                    {
-                        "addProtectedRange": {
-                            "protectedRange": {
-                                "range": {
-                                    "sheetId": worksheet.id,
-                                    "startRowIndex": 0,
-                                    "endRowIndex": 1
-                                },
-                                "description": "Header row locked",
-                                "warningOnly": False,
-                                "editors": {
-                                    "users": [],
-                                    "groups": [],
-                                    "domainUsersCanEdit": False
-                                }
+                            "description": "Header row locked",
+                            "warningOnly": False,
+                            "editors": {
+                                "users": [],
+                                "groups": [],
+                                "domainUsersCanEdit": False
                             }
                         }
                     }
-                ]
+                }]
             })
-        except Exception as batch_err:
-            print(f"Warning: batch format/protect failed: {batch_err}")
+        except Exception as protect_err:
+            print(f"Warning: Could not add protected ranges: {protect_err}")
 
                 # Default name = comma-joined column names, capped at 50 chars
         default_name = ", ".join(custom_cols)[:50]

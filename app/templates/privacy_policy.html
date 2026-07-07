@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — ScholarSetu</title>
+  <meta name="description" content="Privacy Policy for ScholarSetu — Maharashtra's scholarship guidance platform for college students." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/privacy-policy.css') }}">
+</head>
+<body>
+
+  <div class="tricolor-bar">
+    <div class="tc-saffron"></div>
+    <div class="tc-white"></div>
+    <div class="tc-green"></div>
+  </div>
+
+  <header class="site-header">
+    <a href="{{ url_for('main.index') }}" class="back-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Back to home
+    </a>
+    <div class="logo-block">
+      <span class="logo-icon">🎓</span>
+      <div>
+        <div class="logo-text">Scholar<span class="logo-accent">Setu</span></div>
+        <div class="logo-tagline">Maharashtra Scholarship Guidance Platform</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-wrap">
+    <div class="page-hero">
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: <span>July 2026</span></p>
+    </div>
+
+    <div class="policy-card">
+      <div class="intro-note">
+        We wrote this in plain language because you deserve to understand exactly what data we collect and why — no confusing legal jargon. ScholarSetu is not a government portal. We are an independent platform built to help Maharashtra college students navigate the scholarship process.
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">1</span> Who We Are</h2>
+        <p>ScholarSetu is a Maharashtra-based scholarship guidance platform for college students. We are <strong>not affiliated</strong> with Maharashtra Shasan, the MahaDBT portal, or any government body. Our platform was built independently to solve a real problem: most students miss out on scholarship money simply because of lack of awareness and confusing processes.</p>
+        <p>We help students understand MahaDBT eligibility, follow step-by-step application guides, and track their scholarship records. We help college administrators manage student records, post notices, and export data.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">2</span> What Information We Collect</h2>
+        <div class="sub-group">
+          <h3>🎓 From Students</h3>
+          <ul>
+            <li>Full name, email address, contact number</li>
+            <li>PRN (Permanent Registration Number)</li>
+            <li>Department and year of study</li>
+            <li>Scholarship application records you add: scheme name, application ID, status</li>
+            <li>Questions asked via the Q&amp;A feature</li>
+          </ul>
+        </div>
+        <div class="sub-group">
+          <h3>🏛️ From College Administrators</h3>
+          <ul>
+            <li>College name, AISHE code, district, college type</li>
+            <li>Admin name, email address, phone number</li>
+          </ul>
+        </div>
+        <p>We do <strong>not</strong> collect Aadhaar numbers, bank account details, caste certificates, income certificates, or any government ID documents. All scholarship document uploads happen directly on the official MahaDBT portal — ScholarSetu is a guidance tool only.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">3</span> How We Use Your Information</h2>
+        <ul>
+          <li>To create and manage your account on the platform</li>
+          <li>To let college admins manage student records and notices within their college</li>
+          <li>To send email verification and password reset links (nothing else)</li>
+          <li>To allow you to track your scholarship application status</li>
+          <li>To let you ask questions and receive answers from your college admin</li>
+          <li>To help your college admin export scholarship data to Google Sheets if they choose</li>
+        </ul>
+        <p>We do not use your data for advertising, profiling, or any automated decision-making.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">4</span> Google Sheets Integration</h2>
+        <p>College administrators have the option to sync student scholarship records to a Google Sheet they create and own. When this feature is used:</p>
+        <ul>
+          <li>The data is written to a Google Sheet that belongs to the college admin's Google account</li>
+          <li>ScholarSetu connects to this sheet using a URL provided by the admin</li>
+          <li>Students are part of a college-specific platform, so this data sharing is within their institution</li>
+        </ul>
+        <p>Admins are responsible for the security and access permissions of their own Google Sheets.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">5</span> Email Communications</h2>
+        <p>We use email <strong>only</strong> for two purposes:</p>
+        <ul>
+          <li><strong>Email verification</strong> — when you first register, we send a one-time verification link</li>
+          <li><strong>Password reset</strong> — when you request to reset your password</li>
+        </ul>
+        <p>We do not send newsletters, promotional emails, or any marketing communications. We will never sell your email address to anyone.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">6</span> Data Storage and Security</h2>
+        <p>Your data is stored in a local database. We take reasonable precautions to protect your information:</p>
+        <ul>
+          <li>Passwords are hashed using industry-standard algorithms — we never store plain-text passwords</li>
+          <li>Student accounts are verified by email before activation</li>
+          <li>Students can only join via a college-specific invite link — open registration is not allowed</li>
+          <li>Sessions are managed securely and expire appropriately</li>
+        </ul>
+        <p>No platform can guarantee 100% security. If you suspect your account has been compromised, change your password immediately and contact your college admin.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">7</span> Data Sharing — We Do Not Sell Your Data</h2>
+        <div class="highlight-box">
+          <strong>We do not sell, rent, trade, or share your personal data with any third party for commercial purposes. Full stop.</strong>
+        </div>
+        <p>The only data sharing that happens on ScholarSetu is:</p>
+        <ul>
+          <li>Your scholarship records are visible to your college admin (this is the core purpose of the platform)</li>
+          <li>Your Q&amp;A questions are visible to your college admin</li>
+          <li>College admin may export data to their own Google Sheet (see Section 4)</li>
+        </ul>
+        <p>There are no third-party advertisers, analytics trackers, or data brokers involved in this platform.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">8</span> Your Rights</h2>
+        <p>You have the right to:</p>
+        <ul>
+          <li>Know what information we have about you</li>
+          <li>Request correction of incorrect information</li>
+          <li>Request deletion of your account and associated data</li>
+          <li>Ask questions about how your data is used</li>
+        </ul>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">9</span> Children's Privacy</h2>
+        <p>ScholarSetu is designed for college students, typically 17 years of age or older. We do not knowingly collect personal information from anyone under the age of 13. Students join only via college invite links distributed by verified college administrators.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">10</span> Changes to This Policy</h2>
+        <p>If we make significant changes to this Privacy Policy, we will update the "Last updated" date at the top of this page. We may also notify college administrators by email. Your continued use of the platform after changes are posted means you accept the updated policy.</p>
+      </div>
+
+      <div class="section">
+        <h2><span class="sec-num">11</span> Contact Us</h2>
+        <p>If you have questions, concerns, or requests about this Privacy Policy:</p>
+        <ul>
+          <li>Email: <a href="mailto:privacy@scholarsetu.in">privacy@scholarsetu.in</a></li>
+        </ul>
+        <p>We will do our best to respond within 5–7 working days.</p>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <p>© 2026 ScholarSetu. Built for Maharashtra students. &nbsp;·&nbsp; <a href="{{ url_for('main.terms_of_use') }}">Terms of Use</a></p>
+      <p style="margin-top:8px; font-size:12px;">ScholarSetu is not affiliated with Maharashtra Shasan or the MahaDBT portal.</p>
+    </div>
+  </div>
+
+</body>
+</html>

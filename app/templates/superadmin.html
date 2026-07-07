@@ -111,9 +111,6 @@
             <button class="sidebar-btn" data-tab="deadlines">
                 <span class="sidebar-icon">📅</span> Deadline Manager
             </button>
-            <button class="sidebar-btn" data-tab="data">
-                <span class="sidebar-icon">📚</span> Data Manager
-            </button>
 
             <div class="sidebar-label">System</div>
             <button class="sidebar-btn" data-tab="reset" style="color: var(--red); opacity: 0.9;">
@@ -346,15 +343,6 @@
                 </div>
             </div>
 
-            <div id="tab-data" class="tab-panel">
-                <div class="coming-soon">
-                    <div class="cs-icon">📚</div>
-                    <h2>Scholarship Data Manager</h2>
-                    <p>Update scholarship criteria, required documents, and eligibility rules centrally.</p>
-                    <div class="cs-pill">Coming Soon</div>
-                </div>
-            </div>
-
         </main>
     </div>
 
@@ -366,8 +354,10 @@
                 <div class="modal-title">Confirm Academic Reset</div>
             </div>
             <div class="modal-body">
-                <p>You are about to reset the platform from <strong>{{ current_year }}</strong> to <strong>{{ next_year }}</strong>. Please
-                    review the changes that will be applied globally to {{ total_colleges }} colleges and all {{ total_students }} students.</p>
+                <p>You are about to reset the platform from <strong>{{ current_year }}</strong> to <strong>{{ next_year
+                        }}</strong>. Please
+                    review the changes that will be applied globally to {{ total_colleges }} colleges and all {{
+                    total_students }} students.</p>
 
                 <ul class="modal-changes">
                     <li>{{ total_students - fourth_year_students }} students will be incremented to next year.</li>
