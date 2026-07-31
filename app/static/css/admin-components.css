@@ -455,3 +455,116 @@
         transform: rotate(360deg);
     }
 }
+
+/* ═══════════════════════════════════════
+   ADMIN SETTINGS MODAL
+═══════════════════════════════════════ */
+
+/* Width override for the settings modal card */
+.modal-card--settings {
+    max-width: 440px;
+}
+
+/* Feedback message bar (success / error) */
+.settings-message {
+    display: none;
+    padding: 10px 14px;
+    border-radius: var(--radius-xs);
+    margin-bottom: 16px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    border: 1px solid transparent;
+}
+
+/* Form field groups */
+.sform-group {
+    margin-bottom: 14px;
+}
+
+.sform-group--tight {
+    margin-bottom: 6px;
+}
+
+/* Field labels */
+.sform-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 6px;
+}
+
+/* Text / password inputs */
+.sform-input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-xs);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    transition: var(--transition);
+}
+
+.sform-input:focus {
+    border-color: var(--saffron);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(255, 107, 0, .1);
+}
+
+.sform-input::placeholder {
+    color: var(--text-light);
+}
+
+/* Section divider between profile & password areas */
+.sform-divider {
+    border: 0;
+    border-top: 1px solid var(--border-light);
+    margin: 20px 0 16px;
+}
+
+/* "Change Password (Optional)" sub-heading */
+.sform-section-title {
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 12px;
+}
+
+.sform-section-title span {
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+/* ── Password Strength Meter ── */
+.set-strength-wrap {
+    display: none;
+    margin-bottom: 10px;
+}
+
+.set-strength-bars {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 5px;
+}
+
+.set-sb {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    transition: background .2s ease;
+}
+
+.set-strength-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}

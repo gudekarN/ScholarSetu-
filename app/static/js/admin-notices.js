@@ -3,6 +3,9 @@
    ScholarSetu Admin Dashboard
    ═══════════════════════════════════════════════════ */
 
+const adminNoticesCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const adminNoticesCsrfToken = adminNoticesCsrfMeta ? adminNoticesCsrfMeta.getAttribute('content') : '';
+
 function escHtml(s) {
     if (!s) return '';
     return s
@@ -286,7 +289,7 @@ async function postNotice() {
     try {
         const res = await fetch('/admin/post_notice', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': adminNoticesCsrfToken },
             body: JSON.stringify({ title, content, type, deadline_date: deadline })
         });
 

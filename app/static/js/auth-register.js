@@ -8,6 +8,8 @@
  */
 
 document.addEventListener("DOMContentLoaded", function () {
+const registerCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const registerCsrfToken = registerCsrfMeta ? registerCsrfMeta.getAttribute('content') : '';
 
   /* ════════════════════════════
      1. STATE & STEP MANAGEMENT
@@ -228,7 +230,7 @@ document.addEventListener("DOMContentLoaded", function () {
       // Send POST to Flask — goToStep(3) only after Flask confirms success
       fetch('/auth/register-college', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': registerCsrfToken },
         body:    JSON.stringify(payload)
       })
       .then(res => res.json())

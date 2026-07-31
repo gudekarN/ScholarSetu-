@@ -1,4 +1,6 @@
 /* superadmin-reports.js — Step Report Tracker */
+const reportsCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const reportsCsrfToken = reportsCsrfMeta ? reportsCsrfMeta.getAttribute('content') : '';
 
 const PROCESS_LABELS = {
     'check_dbt_npci': 'Check DBT Status (NPCI)',
@@ -50,7 +52,7 @@ async function markUpdated(btn, process, stepNumber) {
     try {
         const res = await fetch('/superadmin/clear_step_reports', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': reportsCsrfToken },
             body: JSON.stringify({ process: process, step_number: stepNumber })
         });
         const data = await res.json();

@@ -12,6 +12,8 @@ function escHtml(s) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 }
+const collegesCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const collegesCsrfToken = collegesCsrfMeta ? collegesCsrfMeta.getAttribute('content') : '';
 
 function formatDate(isoString) {
     if (!isoString) return '—';
@@ -121,7 +123,7 @@ async function toggleStatus(btn) {
     try {
         const res  = await fetch('/superadmin/toggle_status', {
             method:  'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': collegesCsrfToken },
             body:    JSON.stringify({ college_id: collegeId })
         });
 
@@ -167,7 +169,7 @@ async function openEmailModal(btn) {
     try {
         const res  = await fetch('/superadmin/update_admin_email', {
             method:  'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': collegesCsrfToken },
             body: JSON.stringify({
                 college_id: collegeId,
                 new_email: newEmail.trim()

@@ -1,5 +1,7 @@
 /* superadmin-keys.js — Secret key generator */
 let generatedKey = '';
+const keysCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const keysCsrfToken = keysCsrfMeta ? keysCsrfMeta.getAttribute('content') : '';
 
 function generateKey() {
     const col   = document.getElementById('gk-college').value.trim();
@@ -13,7 +15,7 @@ function generateKey() {
     // Send to Flask — let Flask generate the secure key
     fetch('/superadmin/generate_key', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': keysCsrfToken },
         body:    JSON.stringify({ college_name: col, aishe_code: aishe })
     })
     .then(res => res.json())

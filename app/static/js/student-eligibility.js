@@ -12,6 +12,8 @@ function escHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 }
+const eligCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const eligCsrfToken = eligCsrfMeta ? eligCsrfMeta.getAttribute('content') : '';
 
 function val(id) {
     const el = document.getElementById(id);
@@ -93,7 +95,7 @@ async function runEligibilityCheck(e) {
     try {
         const resp = await fetch('/student/check_eligibility', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': eligCsrfToken },
             body: JSON.stringify(payload),
         });
         let data = null;

@@ -8,6 +8,7 @@
     <title>Super Admin — ScholarSetu</title>
     <meta name="description"
         content="ScholarSetu Platform Super Admin — manage colleges, keys, deadlines, and academic year." />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -66,14 +67,6 @@
                     </div>
                 </div>
                 <div class="dropdown-menu">
-                    <button class="dropdown-item">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                        </svg>
-                        Security Settings
-                    </button>
-                    <div class="dropdown-divider"></div>
                     <button class="dropdown-item logout" id="sa-logout-btn">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                             stroke-linecap="round" stroke-linejoin="round">
@@ -107,9 +100,6 @@
             <div class="sidebar-label">Tracking</div>
             <button class="sidebar-btn" data-tab="reports">
                 <span class="sidebar-icon">📷</span> Step Report Tracker
-            </button>
-            <button class="sidebar-btn" data-tab="deadlines">
-                <span class="sidebar-icon">📅</span> Deadline Manager
             </button>
 
             <div class="sidebar-label">System</div>
@@ -330,16 +320,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Placeholder tabs -->
-            <div id="tab-deadlines" class="tab-panel">
-                <div class="coming-soon">
-                    <div class="cs-icon">📅</div>
-                    <h2>Deadline Manager</h2>
-                    <p>Global management of MahaDBT scholarship deadlines to sync across all colleges.</p>
-                    <div class="cs-pill">Coming Soon</div>
                 </div>
             </div>
 

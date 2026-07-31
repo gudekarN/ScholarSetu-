@@ -11,6 +11,8 @@ function escHtml(s) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 }
+const noticesCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const noticesCsrfToken = noticesCsrfMeta ? noticesCsrfMeta.getAttribute('content') : '';
 
 function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -246,7 +248,7 @@ async function markNoticeRead(noticeId, cardEl) {
     try {
         const res = await fetch('/student/mark_notice_read', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': noticesCsrfToken },
             body: JSON.stringify({ notice_id: noticeId })
         });
         const data = await res.json();

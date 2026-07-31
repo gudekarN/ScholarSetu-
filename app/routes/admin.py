@@ -179,7 +179,8 @@ def post_notice():
                     message = Message(
                         subject=title,
                         sender=(current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
-                        recipients=emails,
+                        recipients=[current_app.config['MAIL_SENDER_EMAIL']],
+                        bcc=emails,
                         html=html_body
                     )
                     mail.send(message)
@@ -549,10 +550,10 @@ def generate_sheet():
             except Exception:
                 pass
         import traceback
+        current_app.logger.error("generate_sheet() failed:\n%s", traceback.format_exc())
         return jsonify({
             "success": False,
-            "error": str(e),
-            "trace": traceback.format_exc()
+            "error": "Failed to generate sheet. Please try again."
         }), 500
 
 
@@ -997,3 +998,67 @@ def delete_column():
     except:
         db.session.rollback()
         return jsonify({"success": False})
+
+@admin_bp.route("/update_profile", methods=["POST"])
+def update_profile():
+    if 'user_id' not in session or session.get('role') != 'admin':
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    data = request.get_json()
+    college = College.query.filter_by(college_id=session['user_id']).first()
+
+    if not college:
+        return jsonify({"success": False, "message": "College not found"}), 404
+
+    admin_name = (data.get("admin_name") or "").strip()
+    admin_phone = (data.get("admin_phone") or "").strip()
+    current_password = (data.get("current_password") or "").strip()
+    new_password = (data.get("new_password") or "").strip()
+    confirm_password = (data.get("confirm_password") or "").strip()
+
+    import re
+    from werkzeug.security import check_password_hash, generate_password_hash
+
+    # --- Validate Name ---
+    if not admin_name or len(admin_name) < 2:
+        return jsonify({"success": False, "field": "admin_name", "message": "Name must be at least 2 characters"}), 400
+    if len(admin_name) > 100:
+        return jsonify({"success": False, "field": "admin_name", "message": "Name too long (max 100 chars)"}), 400
+
+    # --- Validate Phone ---
+    phone_digits = ''.join(filter(str.isdigit, admin_phone))
+    if len(phone_digits) != 10:
+        return jsonify({"success": False, "field": "admin_phone", "message": "Phone must be exactly 10 digits"}), 400
+    if not re.match(r'^[6-9]\d{9}$', phone_digits):
+        return jsonify({"success": False, "field": "admin_phone", "message": "Phone must start with 6, 7, 8, or 9"}), 400
+
+    # --- Apply Name + Phone ---
+    college.admin_name = admin_name
+    college.admin_phone = phone_digits
+
+    # --- Password Change (optional) ---
+    if current_password or new_password or confirm_password:
+        if not current_password:
+            return jsonify({"success": False, "field": "current_password", "message": "Current password is required"}), 400
+        if not check_password_hash(college.password, current_password):
+            return jsonify({"success": False, "field": "current_password", "message": "Current password is incorrect"}), 400
+        if len(new_password) < 8:
+            return jsonify({"success": False, "field": "new_password", "message": "New password must be at least 8 characters"}), 400
+        if not re.search(r'[A-Z]', new_password):
+            return jsonify({"success": False, "field": "new_password", "message": "Password must contain at least one uppercase letter"}), 400
+        if not re.search(r'[0-9]', new_password):
+            return jsonify({"success": False, "field": "new_password", "message": "Password must contain at least one number"}), 400
+        if not re.search(r'[^A-Za-z0-9]', new_password):
+            return jsonify({"success": False, "field": "new_password", "message": "Password must contain at least one special character"}), 400
+        if new_password != confirm_password:
+            return jsonify({"success": False, "field": "confirm_password", "message": "Passwords do not match"}), 400
+        if new_password == current_password:
+            return jsonify({"success": False, "field": "new_password", "message": "New password must differ from current"}), 400
+        college.password = generate_password_hash(new_password)
+
+    try:
+        db.session.commit()
+        return jsonify({"success": True, "message": "Profile updated successfully"})
+    except Exception:
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Database error"}), 500

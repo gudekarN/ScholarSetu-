@@ -1,4 +1,5 @@
 // student-story.js — DB-driven Storytelling UI
+const storyCsrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
 const PROCESS_MAP = {
     'dbt-status': { npci: { process: 'check_dbt_npci', method: 'npci' }, myaadhaar: { process: 'check_dbt_myaadhar', method: 'myaadhar' } },
@@ -145,7 +146,7 @@ async function submitReport() {
     try {
         const res = await fetch('/student/report_step', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': storyCsrfToken },
             body: JSON.stringify({ process: map.process, step_number: state.step + 1 })
         });
         const data = await res.json();

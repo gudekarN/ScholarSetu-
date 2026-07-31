@@ -11,6 +11,8 @@ if (typeof escHtml !== 'function') {
             .replace(/'/g, '&#39;');
     };
 }
+const queriesCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const queriesCsrfToken = queriesCsrfMeta ? queriesCsrfMeta.getAttribute('content') : '';
 
 let qtCurrentFilter = 'all';
 
@@ -52,7 +54,7 @@ function qtPostReply(cardId, textareaId, btnId, initials, name, dept, email) {
 
     fetch('/admin/post_reply', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': queriesCsrfToken },
         body: JSON.stringify({ query_id: queryId, reply_text: replyText })
     })
         .then(r => r.json())

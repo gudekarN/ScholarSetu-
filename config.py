@@ -4,11 +4,24 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Config:
-    SECRET_KEY=os.getenv('SECRET_KEY', 'fallback-key')
+    _secret_key = os.getenv('SECRET_KEY')
+    if not _secret_key:
+        raise RuntimeError(
+            "SECRET_KEY is not set. Add it to your .env file before starting the app."
+        )
+    SECRET_KEY = _secret_key
+
+    # Session cookie security
+    SESSION_COOKIE_SECURE   = os.environ.get('FLASK_ENV') == 'production'
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
     SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SUPERADMIN_EMAIL=os.getenv("SUPERADMIN_EMAIL")
-    SUPERADMIN_PASSWORD=os.getenv("SUPERADMIN_PASSWORD")
+    SUPERADMIN_PASSWORD_HASH=os.getenv("SUPERADMIN_PASSWORD_HASH")
+
+    if not os.getenv("SUPERADMIN_PASSWORD_HASH"):
+        raise RuntimeError("SUPERADMIN_PASSWORD_HASH missing in .env — run: python -c \"from werkzeug.security import generate_password_hash; print(generate_password_hash('your_password'))\"")
 
     MAIL_SERVER   = 'smtp-relay.brevo.com'
     MAIL_PORT     = 587
@@ -20,5 +33,5 @@ class Config:
     MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "ScholarSetu")
 
     # Google Sheets OAuth
-    GOOGLE_OAUTH_CREDENTIALS = os.getenv("GOOGLE_OAUTH_CREDENTIALS", "credentials.json")
-    GOOGLE_OAUTH_TOKEN = os.getenv("GOOGLE_OAUTH_TOKEN", "token.json")
+    # GOOGLE_OAUTH_CREDENTIALS = os.getenv("GOOGLE_OAUTH_CREDENTIALS", "credentials.json")
+    # GOOGLE_OAUTH_TOKEN = os.getenv("GOOGLE_OAUTH_TOKEN", "token.json")

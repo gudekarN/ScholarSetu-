@@ -8,6 +8,7 @@
     <title>Admin Dashboard — ScholarSetu</title>
     <meta name="description"
         content="College Admin Panel for ScholarSetu — manage notices, student data, and scholarship tracking." />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -99,6 +100,72 @@
                         Logout
                     </a>
                 </nav>
+            </div>
+        </div>
+        <div class="modal-overlay" id="col-modal" role="dialog" aria-modal="true">
+            <div class="modal-card" style="max-width:440px;">
+                <div class="modal-header">
+                    <div class="modal-title">Manage Columns</div>
+                </div>
+                <div class="modal-body">
+                    <div style="color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
+                        ⚠️ Deleting a column will permanently remove that data for <strong>all students</strong>. This
+                        cannot be undone.
+                    </div>
+                    <div id="col-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+                    <div id="col-empty" style="display:none;color:var(--text-tertiary);font-size:13px;">No extra columns
+                        found.</div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-ghost" id="col-modal-close">Close</button>
+                </div>
+            </div>
+        </div>
+        <!-- Admin Settings Modal -->
+        <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true">
+            <div class="modal-card modal-card--settings">
+                <div class="modal-header">
+                    <div class="modal-title">Admin Settings</div>
+                </div>
+                <div class="modal-body">
+                    <div id="settings-message" class="settings-message"></div>
+
+                    <div class="sform-group">
+                        <label class="sform-label" for="set-admin-name">Admin Name</label>
+                        <input type="text" id="set-admin-name" value="{{ admin_name }}" class="sform-input">
+                    </div>
+
+                    <div class="sform-group">
+                        <label class="sform-label" for="set-admin-phone">Phone Number</label>
+                        <input type="text" id="set-admin-phone" value="{{ college.admin_phone }}" class="sform-input">
+                    </div>
+
+                    <hr class="sform-divider">
+                    <div class="sform-section-title">Change Password <span>(Optional)</span></div>
+
+                    <div class="sform-group">
+                        <input type="password" id="set-curr-pass" placeholder="Current Password" autocomplete="off" class="sform-input">
+                    </div>
+                    <div class="sform-group sform-group--tight">
+                        <input type="password" id="set-new-pass" placeholder="New Password" autocomplete="new-password" class="sform-input">
+                    </div>
+                    <div id="set-strength-wrap" class="set-strength-wrap">
+                        <div class="set-strength-bars">
+                            <div id="set-sb-1" class="set-sb"></div>
+                            <div id="set-sb-2" class="set-sb"></div>
+                            <div id="set-sb-3" class="set-sb"></div>
+                            <div id="set-sb-4" class="set-sb"></div>
+                        </div>
+                        <div id="set-strength-label" class="set-strength-label"></div>
+                    </div>
+                    <div class="sform-group">
+                        <input type="password" id="set-conf-pass" placeholder="Confirm New Password" autocomplete="new-password" class="sform-input">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-ghost" id="settings-modal-close">Cancel</button>
+                    <button class="btn-saffron" id="settings-save-btn">Save Changes</button>
+                </div>
             </div>
         </div>
     </nav>
@@ -676,34 +743,13 @@
         </button>
     </nav>
 
-
-
-    <div class="modal-overlay" id="col-modal" role="dialog" aria-modal="true">
-        <div class="modal-card" style="max-width:440px;">
-            <div class="modal-header">
-                <div class="modal-title">Manage Columns</div>
-            </div>
-            <div class="modal-body">
-                <div style="color:var(--text-secondary);font-size:13px;margin-bottom:16px;">
-                    ⚠️ Deleting a column will permanently remove that data for <strong>all students</strong>. This
-                    cannot be undone.
-                </div>
-                <div id="col-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-                <div id="col-empty" style="display:none;color:var(--text-tertiary);font-size:13px;">No extra columns
-                    found.</div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn-ghost" id="col-modal-close">Close</button>
-            </div>
-        </div>
-    </div>
-
     <script src="{{ url_for('static', filename='js/admin-main.js') }}"></script>
     <script src="{{ url_for('static', filename='js/admin-navbar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/admin-notices.js') }}"></script>
     <script src="{{ url_for('static', filename='js/admin-queries.js') }}"></script>
     <script src="{{ url_for('static', filename='js/admin-students.js') }}"></script>
     <script src="{{ url_for('static', filename='js/admin-invite.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin-settings.js') }}"></script>
     <script src="{{ url_for('static', filename='js/cache-fix.js') }}"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </body>

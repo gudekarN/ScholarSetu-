@@ -13,6 +13,7 @@ if (typeof escHtml !== 'function') {
             .replace(/'/g, '&#39;');
     };
 }
+const qaCsrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
 // ── Char counter & post button enable/disable ──
 function qaHandleInput() {
@@ -41,7 +42,7 @@ function qaPostQuestion() {
 
     fetch('/student/post_question', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': qaCsrfToken },
         body: JSON.stringify({ question_text: text })
     })
         .then(r => r.json())
@@ -132,7 +133,7 @@ function qaSubmitReply(cardId) {
 
     fetch('/student/post_reply', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': qaCsrfToken },
         body: JSON.stringify({ query_id: queryId, reply_text: ta.value.trim() })
     })
         .then(r => r.json())

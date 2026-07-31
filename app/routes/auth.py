@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from flask import jsonify, render_template, url_for, redirect, send_file, abort, current_app
 from flask import request, session 
 from flask import Blueprint
-from app.extensions import db, mail
+from app.extensions import db, mail, limiter
 from app.models import College, Students, SecretKeys, EmailVerifications, InviteTokens, PasswordResets
 from werkzeug.security import generate_password_hash, check_password_hash
 import os
@@ -18,6 +18,7 @@ auth_bp = Blueprint('auth', __name__, url_prefix="/auth")
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
 def login():
     if request.method == "GET":
         active_tab = request.args.get('tab', 'student')
@@ -69,7 +70,9 @@ def login():
             return redirect(url_for('auth.login') + '?error=1&tab=student')
 
         if role == "superadmin":
-            if email == os.getenv("SUPERADMIN_EMAIL") and password == os.getenv("SUPERADMIN_PASSWORD"):
+            if email == os.getenv("SUPERADMIN_EMAIL") and check_password_hash(
+                os.getenv("SUPERADMIN_PASSWORD_HASH"), password
+            ):
                 session['user_id'] = email
                 session['role'] = role
                 return redirect(url_for('superadmin.dashboard'))
@@ -87,6 +90,7 @@ def logout():
 
 
 @auth_bp.route("/register-college", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
 def register_college():
     if request.method == "GET":
         return render_template("register_college.html")
@@ -165,6 +169,7 @@ def register_college():
 
 
 @auth_bp.route("/register_student", methods=["POST"])
+@limiter.limit("10 per minute")
 def register_student():
     if request.method=="POST":
         data=request.get_json()
@@ -312,6 +317,7 @@ If you did not create a ScholarSetu account, please ignore this email.
         
 
 @auth_bp.route("/forgot_password", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
 def forgot_password():
     if request.method=="GET":
         return render_template("forgot_password.html")
@@ -406,7 +412,7 @@ If you didn't request this, please ignore.
             mail.send(message)
 
             _reset_rate_limit[email] = datetime.utcnow()
-            return jsonify({"success":True})
+            return jsonify({"success": True, "message": "If an account exists with that email, a reset link has been sent."})
 
         db_student= Students.query.filter_by(email=email).first()
 
@@ -482,9 +488,9 @@ If you didn't request this, please ignore.
             mail.send(message)
 
             _reset_rate_limit[email] = datetime.utcnow()
-            return jsonify({"success":True})
-    
-        return jsonify({"success": False, "message": "No account found with this email address."})
+            return jsonify({"success": True, "message": "If an account exists with that email, a reset link has been sent."})
+
+        return jsonify({"success": True, "message": "If an account exists with that email, a reset link has been sent."})
 
 
 @auth_bp.route("/reset/<token>", methods=["GET"])
@@ -598,11 +604,16 @@ def important_documents():
 
 @auth_bp.route("/docs/<filename>")
 def serve_doc(filename):
+    from werkzeug.utils import safe_join, secure_filename
     if session.get('role') != 'student':
         return redirect(url_for('auth.login'))
-    if not filename.endswith('.pdf'):
+    safe_name = secure_filename(filename)
+    if not safe_name or not safe_name.lower().endswith('.pdf'):
         abort(400)
-    filepath = os.path.join(current_app.static_folder, 'docs', filename)
-    if not os.path.exists(filepath):
+    try:
+        filepath = safe_join(current_app.static_folder, 'docs', safe_name)
+    except Exception:
+        abort(400)
+    if not os.path.isfile(filepath):
         abort(404)
     return send_file(filepath, mimetype='application/pdf')

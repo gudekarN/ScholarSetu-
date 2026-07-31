@@ -3,6 +3,8 @@
 ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  */
 let currentScreen = 1;
 let userEmail = '';
+const forgotCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const forgotCsrfToken = forgotCsrfMeta ? forgotCsrfMeta.getAttribute('content') : '';
 let resendTimer = null;
 
 const EYE_OPEN = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
@@ -101,7 +103,7 @@ function handleSendLink(e) {
 
   fetch('/auth/forgot_password', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': forgotCsrfToken },
     body: JSON.stringify({ email: val })
   })
   .then(r => r.json())
@@ -201,7 +203,7 @@ window.handleResend = function () {
 
   fetch('/auth/forgot_password', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': forgotCsrfToken },
     body: JSON.stringify({ email: userEmail })
   })
   .then(r => r.json())
@@ -304,7 +306,7 @@ window.handleUpdatePassword = function (e) {
 
   fetch('/auth/reset_password', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': forgotCsrfToken },
     body: JSON.stringify({ token: token, new_password: pwInp.value })
   })
   .then(r => r.json())

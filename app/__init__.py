@@ -1,7 +1,7 @@
 from config import Config
-from flask import Flask
+from flask import Flask, render_template
 from .routes import main_bp, auth_bp, admin_bp, student_bp, superadmin_bp
-from .extensions import db, mail
+from .extensions import db, mail, csrf, limiter
 
 def create_app():
 
@@ -10,6 +10,8 @@ def create_app():
 
     db.init_app(app)
     mail.init_app(app)
+    csrf.init_app(app)
+    limiter.init_app(app)
 
     with app.app_context():
         db.create_all()
@@ -35,5 +37,16 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(student_bp)
     app.register_blueprint(superadmin_bp)
+
+    # CSRF error handler
+    from flask_wtf.csrf import CSRFError
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(e):
+        return render_template("csrf_error.html", reason=e.description), 400
+
+    @app.errorhandler(429)
+    def ratelimit_handler(e):
+        return render_template("429.html"), 429
 
     return app

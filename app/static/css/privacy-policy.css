@@ -122,3 +122,8 @@ a:hover { text-decoration: underline; }
   .page-hero h1 { font-size: 26px; }
   .site-header { padding: 16px 20px; }
 }
+
+.footer-disclaimer {
+  margin-top: 8px;
+  font-size: 12px;
+}

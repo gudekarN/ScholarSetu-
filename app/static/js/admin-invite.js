@@ -4,6 +4,8 @@
    ═══════════════════════════════════════════════════ */
 
 const BASE_URL = window.location.origin;
+const inviteCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const inviteCsrfToken = inviteCsrfMeta ? inviteCsrfMeta.getAttribute('content') : '';
 const JOIN_BASE = BASE_URL + '/auth/join/';
 
 /* ── DOM refs ── */
@@ -148,7 +150,7 @@ async function confirmRegen() {
     try {
         const res = await fetch('/admin/generate_token', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': inviteCsrfToken },
             body: JSON.stringify({})
         });
 

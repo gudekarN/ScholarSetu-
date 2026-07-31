@@ -8,6 +8,7 @@
   <title>Login — ScholarSetu</title>
   <meta name="description"
     content="Login to ScholarSetu — Maharashtra's scholarship platform for students and college administrators." />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -150,6 +151,7 @@
           </div>
           <form action="{{url_for('auth.login')}}" method="post" id="form-student" novalidate
             onsubmit="handleLogin(event, 'student')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
               <label for="s-email">Email address</label>
               <input type="email" id="s-email" name="email" placeholder="you@college.edu.in" autocomplete="email" />
@@ -201,6 +203,7 @@
           </div>
           <form action="{{url_for('auth.login')}}" method="post" id="form-admin" novalidate
             onsubmit="handleLogin(event, 'admin')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
               <label for="a-email">Email address</label>
               <input type="email" id="a-email" name="email" placeholder="principal@college.edu.in"

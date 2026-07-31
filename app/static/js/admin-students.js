@@ -1,4 +1,6 @@
 /* ═══ admin-students.js — Student data, Generate Excel, Upload, Export, Invite ═══ */
+const studentsCsrfMeta = document.querySelector('meta[name="csrf-token"]');
+const studentsCsrfToken = studentsCsrfMeta ? studentsCsrfMeta.getAttribute('content') : '';
 
 /* ── Shared green toast ── */
 function gToast(msg) {
@@ -236,7 +238,7 @@ async function sdConfirmDelete() {
     try {
         const res = await fetch('/admin/delete_student', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
             body: JSON.stringify({ student_id: studentId })
         });
         const data = await res.json();
@@ -284,7 +286,7 @@ function sdSaveEdit() {
 
     fetch('/admin/update_student', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
         body: JSON.stringify(payload)
     })
         .then(r => r.json())
@@ -544,7 +546,7 @@ async function upConfirm() {
     try {
         const resp = await fetch('/admin/sync_sheet', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
             body: JSON.stringify({ mode: 'confirm', rows: successRows, sheet_id: currentSyncSheetId })
         });
         const data = await resp.json();
@@ -729,7 +731,7 @@ async function createSheet() {
     try {
         const resp = await fetch('/admin/generate_sheet', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
             body: JSON.stringify({ cols: customCols })
         });
         const data = await resp.json();
@@ -893,7 +895,7 @@ function renameSheetPrompt(sheetId) {
 
     fetch('/admin/rename_sheet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
         body: JSON.stringify({ sheet_id: sheetId, name: trimmed })
     })
         .then(r => r.json())
@@ -917,7 +919,7 @@ function deleteSheetConfirm(sheetId) {
 
     fetch('/admin/delete_sheet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
         body: JSON.stringify({ sheet_id: sheetId })
     })
         .then(r => r.json())
@@ -951,7 +953,7 @@ async function syncSpecificSheet(sheetId) {
     try {
         const resp = await fetch('/admin/sync_sheet', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
             body: JSON.stringify({ mode: 'preview', sheet_id: sheetId })
         });
         const data = await resp.json();
@@ -1115,7 +1117,7 @@ function confirmDeleteCol(key, rowEl) {
         try {
             const res = await fetch('/admin/delete_column', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
                 body: JSON.stringify({ column: key })
             });
             const data = await res.json();
