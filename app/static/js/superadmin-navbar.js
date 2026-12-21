@@ -7,10 +7,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const profileBtn = document.getElementById('profile-btn');
     if (profileBtn) profileBtn.addEventListener('click', toggleDropdown);
 
-    /* Logout button */
+    /* Logout button — POSTs to /auth/logout to clear the session before redirecting */
     const logoutBtn = document.getElementById('sa-logout-btn');
     if (logoutBtn) logoutBtn.addEventListener('click', () => {
-        window.location.href = '/superadmin/logME';
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        const loginUrl  = document.querySelector('meta[name="superadmin-login-url"]').getAttribute('content');
+        fetch('/auth/logout', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken }
+        })
+        .catch((err) => { console.error('Logout request failed:', err); })
+        .finally(() => { window.location.href = loginUrl; });
     });
 
     /* Close dropdown on outside click */

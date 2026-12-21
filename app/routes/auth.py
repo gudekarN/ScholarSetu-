@@ -1,6 +1,6 @@
 from flask_mail import Message
 from datetime import datetime, timedelta
-from flask import jsonify, render_template, url_for, redirect, send_file, abort, current_app
+from flask import jsonify, render_template, url_for, redirect, send_file, abort, current_app, flash
 from flask import request, session 
 from flask import Blueprint
 from app.extensions import db, mail, limiter
@@ -58,6 +58,9 @@ def login():
                     if not student.is_verified:
                         return redirect(url_for('auth.login') + '?error=pending&tab=student')
 
+                    if student.is_alumni:
+                        return redirect(url_for('auth.login') + '?error=alumni&tab=student')
+
                     # Check if student's college is active
                     student_college = College.query.filter_by(college_id=student.college_id).first()
                     if not student_college or not student_college.status:
@@ -83,7 +86,7 @@ def login():
     return render_template("login.html")
 
 
-@auth_bp.route("/logout", methods=["GET", "POST"])
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for('main.index'))
@@ -108,10 +111,13 @@ def register_college():
         admin_name   = data.get('admin_name')
         password     = data.get('password')
 
-        # Validate phone — must be exactly 10 digits
+        # Validate phone — strip non-digits, handle +91 prefix, store as 10-digit string
         phone_digits = ''.join(filter(str.isdigit, admin_phone or ''))
-        if len(phone_digits) != 10:
-            return jsonify({"success": False, "field": "admin_phone", "message": "Enter a valid 10-digit phone number"})
+        if len(phone_digits) == 12 and phone_digits.startswith('91'):
+            phone_digits = phone_digits[2:]
+        if len(phone_digits) != 10 or phone_digits[0] not in '6789':
+            return jsonify({"success": False, "field": "admin_phone", "message": "Enter a valid 10-digit Indian mobile number"})
+        admin_phone = phone_digits  # store as clean 10-digit string
 
         # Validate email format
         import re
@@ -168,85 +174,34 @@ def register_college():
             return jsonify({"success": False})
 
 
-@auth_bp.route("/register_student", methods=["POST"])
-@limiter.limit("10 per minute")
-def register_student():
-    if request.method=="POST":
-        data=request.get_json()
+def send_verification_email(student):
+    """Generate a fresh verification token, store it, and email the student.
 
-        full_name=data.get('full_name')
-        email=data.get('email')
-        password=data.get('password')
-        prn=data.get('prn')
-        contact_number=data.get('contact_number')
-        department=data.get('department')
-        year=data.get('year')
-        token=data.get('token')
+    Invalidates any existing unused tokens for this student first.
+    Raises on failure — caller is responsible for user-facing messages.
+    """
+    # Invalidate any existing unused tokens for this student
+    EmailVerifications.query.filter_by(
+        student_id=student.student_id, is_used=False
+    ).delete()
 
-        db_inviteToken=InviteTokens.query.filter_by(token=token, is_active=True).first()
+    verification_token = str(uuid.uuid4())
+    expiry = datetime.utcnow() + timedelta(minutes=5)
 
-        if db_inviteToken:
-            # Check PRN uniqueness within this college
-            existing_prn = Students.query.filter_by(college_id=db_inviteToken.college_id,prn=prn).first()
+    emailVerification = EmailVerifications(
+        student_id = student.student_id,
+        token      = verification_token,
+        expires_at = expiry,
+        is_used    = False
+    )
+    db.session.add(emailVerification)
+    # NOTE: caller must call db.session.commit() after this function returns
 
-            if existing_prn:
-                return jsonify({"success": False, "field": "prn", "message": "PRN already registered"})
+    verify_link = url_for('auth.verify', token=verification_token, _external=True)
+    full_name   = student.full_name
+    email       = student.email
 
-            # Check contact_number uniqueness within this college
-            existing_contact = Students.query.filter_by(college_id=db_inviteToken.college_id, contact_number=contact_number).first()
-
-            if existing_contact:
-                return jsonify({"success": False, "field": "contact_number", "message": "Contact number already registered"})
-
-            # Check email uniqueness globally 
-            # We don’t check college_id for email because email is treated as a globally unique identifier across the system,
-            # unlike PRN which is unique only within a specific college.
-            existing_email = Students.query.filter_by(email=email).first()
-
-            if existing_email:
-                return jsonify({"success": False, "field": "email", "message": "Email already registered"})
-
-        else:
-            return jsonify({"success": False, "field": "token", "message": "Invalid or expired invite link"})
-
-        encrypted_password = generate_password_hash(password)
-
-        student = Students(
-            college_id     = db_inviteToken.college_id,
-            full_name      = full_name,
-            email          = email,
-            password       = encrypted_password,
-            prn            = prn,
-            contact_number = contact_number,
-            department     = department,
-            year           = year,
-            is_verified    = False
-        )
-
-        verification_token = str(uuid.uuid4())
-        expiry = datetime.utcnow() + timedelta(minutes=5)
-
-        try:
-            db.session.add(student)
-            db.session.flush()  # assigns student.student_id without committing yet
-
-            emailVerification = EmailVerifications(
-                student_id = student.student_id,  # available after flush
-                token      = verification_token,
-                expires_at = expiry,
-                is_used    = False
-            )
-
-            db.session.add(emailVerification)
-            db.session.commit()  # single commit for both student + verification record
-
-        except Exception as e:
-            db.session.rollback()
-            return jsonify({"success": False})
-
-        verify_link = url_for('auth.verify', token=verification_token, _external=True)
-
-        html_body = f'''<!DOCTYPE html>
+    html_body = f'''<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="UTF-8"/>
@@ -292,7 +247,7 @@ def register_student():
 </body>
 </html>'''
 
-        text_body = f"""ScholarSetu — Verify Your Email
+    text_body = f"""ScholarSetu — Verify Your Email
 Hello {full_name},
 
 Welcome to your college's scholarship dashboard! Please verify your email to activate your account.
@@ -304,14 +259,120 @@ If you did not create a ScholarSetu account, please ignore this email.
 ---
 © 2026 ScholarSetu · Maharashtra Scholarship Guidance Platform"""
 
-        message = Message(
-            subject = "Verify Your Email — ScholarSetu Account",
-            sender = (current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
-            recipients = [email],
-            html = html_body,
-            body = text_body
+    message = Message(
+        subject   = "Verify Your Email — ScholarSetu Account",
+        sender    = (current_app.config['MAIL_SENDER_NAME'], current_app.config['MAIL_SENDER_EMAIL']),
+        recipients = [email],
+        html      = html_body,
+        body      = text_body
+    )
+    mail.send(message)
+
+
+@auth_bp.route("/resend-verification", methods=["POST"])
+def resend_verification():
+    email = request.form.get("email", "").strip().lower()
+    if not email:
+        flash("Please enter your email address.", "error")
+        return redirect(url_for('auth.login') + "?error=pending&tab=student")
+
+    student = Students.query.filter_by(email=email).first()
+
+    # Always show a neutral message to prevent email enumeration
+    if not student or student.is_verified:
+        flash("If that email exists and is unverified, we've sent a new link.", "info")
+        return redirect(url_for('auth.login') + "?tab=student")
+
+    try:
+        send_verification_email(student)
+        db.session.commit()
+        flash("Verification email sent! Please check your inbox.", "success")
+    except Exception as e:
+        current_app.logger.error(f"Resend verification failed for {email}: {e}")
+        db.session.rollback()
+        flash("Failed to send email. Please try again later.", "error")
+
+    return redirect(url_for('auth.login') + "?tab=student")
+
+
+@auth_bp.route("/register_student", methods=["POST"])
+@limiter.limit("10 per minute")
+def register_student():
+    if request.method=="POST":
+        data=request.get_json()
+
+        full_name=data.get('full_name')
+        email=data.get('email')
+        password=data.get('password')
+        prn=data.get('prn')
+        contact_number=data.get('contact_number')
+        department=data.get('department')
+        year=data.get('year')
+        token=data.get('token')
+
+        # Normalize contact_number — strip non-digits, handle +91 prefix, store as 10-digit string
+        contact_digits = ''.join(filter(str.isdigit, contact_number or ''))
+        if len(contact_digits) == 12 and contact_digits.startswith('91'):
+            contact_digits = contact_digits[2:]
+        if len(contact_digits) != 10 or contact_digits[0] not in '6789':
+            return jsonify({"success": False, "field": "contact_number", "message": "Enter a valid 10-digit Indian mobile number"})
+        contact_number = contact_digits  # clean 10-digit value used for uniqueness check and storage
+
+        db_inviteToken=InviteTokens.query.filter_by(token=token, is_active=True).first()
+
+        if db_inviteToken:
+            # Check PRN uniqueness within this college
+            existing_prn = Students.query.filter_by(college_id=db_inviteToken.college_id,prn=prn).first()
+
+            if existing_prn:
+                return jsonify({"success": False, "field": "prn", "message": "PRN already registered"})
+
+            # Check contact_number uniqueness within this college
+            existing_contact = Students.query.filter_by(college_id=db_inviteToken.college_id, contact_number=contact_number).first()
+
+            if existing_contact:
+                return jsonify({"success": False, "field": "contact_number", "message": "Contact number already registered"})
+
+            # Check email uniqueness globally 
+            # We don’t check college_id for email because email is treated as a globally unique identifier across the system,
+            # unlike PRN which is unique only within a specific college.
+            existing_email = Students.query.filter_by(email=email).first()
+
+            if existing_email:
+                return jsonify({"success": False, "field": "email", "message": "Email already registered"})
+
+        else:
+            return jsonify({"success": False, "field": "token", "message": "Invalid or expired invite link"})
+
+        encrypted_password = generate_password_hash(password)
+
+        student = Students(
+            college_id     = db_inviteToken.college_id,
+            full_name      = full_name,
+            email          = email,
+            password       = encrypted_password,
+            prn            = prn,
+            contact_number = contact_number,
+            department     = department,
+            year           = year,
+            is_verified    = False
         )
-        mail.send(message)
+
+        try:
+            db.session.add(student)
+            db.session.flush()  # assigns student.student_id without committing yet
+            db.session.commit()  # commit student record
+
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"success": False})
+
+        try:
+            send_verification_email(student)
+            db.session.commit()  # commit the new EmailVerifications row
+        except Exception as e:
+            current_app.logger.error(f"Verification email failed for {email}: {e}")
+            # Student was created — don't rollback student, just log the mail error
 
         return jsonify({"success": True})
         

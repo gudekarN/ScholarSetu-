@@ -9,6 +9,7 @@
     <meta name="description"
         content="ScholarSetu Platform Super Admin — manage colleges, keys, deadlines, and academic year." />
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="superadmin-login-url" content="{{ url_for('superadmin.logME') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -340,10 +341,10 @@
                     total_students }} students.</p>
 
                 <ul class="modal-changes">
-                    <li>{{ total_students - fourth_year_students }} students will be incremented to next year.</li>
-                    <li>{{ fourth_year_students }} 4th-year students will be marked as Alumni.</li>
-                    <li>{{ active_notices }} active notices will be archived.</li>
-                    <li>{{ active_invites }} college invite links will be rotated.</li>
+                    <li><span id="modal-promote-count">{{ total_students - fourth_year_students }}</span> students will be incremented to next year.</li>
+                    <li><span id="modal-alumni-count">{{ fourth_year_students }}</span> 4th-year students will be marked as Alumni.</li>
+                    <li><span id="modal-notices-count">{{ active_notices }}</span> active notices will be archived.</li>
+                    <li><span id="modal-invites-count">{{ active_invites }}</span> college invite links will be rotated.</li>
                 </ul>
 
                 <div class="modal-confirm-input-wrap">

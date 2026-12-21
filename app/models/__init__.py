@@ -64,6 +64,7 @@ class Students(db.Model):
     department= db.Column(db.String(200), nullable=False)
     year= db.Column(db.String(200), nullable=False)
     is_verified= db.Column(db.Boolean, nullable=False, default=False)
+    is_alumni= db.Column(db.Boolean, nullable=False, default=False)
     joined_at= db.Column(db.DateTime, default=datetime.utcnow)
 
 class Notices(db.Model):

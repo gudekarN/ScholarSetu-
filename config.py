@@ -28,9 +28,9 @@ class Config:
     MAIL_USE_TLS  = True
     MAIL_USERNAME = os.getenv('MAIL_USERNAME')
     MAIL_PASSWORD = os.getenv('MAIL_PASSWORD')
-    MAIL_DEFAULT_SENDER = ("ScholarSetu", "gudekarnihar96@gmail.com")
     MAIL_SENDER_EMAIL = os.getenv("MAIL_SENDER_EMAIL", "noreply@scholarsetu.in")
     MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "ScholarSetu")
+    MAIL_DEFAULT_SENDER = (MAIL_SENDER_NAME, MAIL_SENDER_EMAIL)
 
     # Google Sheets OAuth
     # GOOGLE_OAUTH_CREDENTIALS = os.getenv("GOOGLE_OAUTH_CREDENTIALS", "credentials.json")

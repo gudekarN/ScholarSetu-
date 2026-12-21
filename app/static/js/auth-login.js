@@ -71,8 +71,9 @@ document.addEventListener('DOMContentLoaded', function () {
     'invalid_reset': '⚠️ Invalid reset link. Please request a new one.',
     'used_reset': '⚠️ This reset link has already been used.',
     'expired_reset': '⏰ This reset link has expired. Please request a new one.',
-    'pending': 'Your account is pending activation. Please contact your college admin.',
-    'college_inactive': '⚠️ Your college is currently deactivated. Please contact your administrator.'
+    'pending': 'Your email is not yet verified. Please check your inbox for the verification link.',
+    'college_inactive': '⚠️ Your college is currently deactivated. Please contact your administrator.',
+    'alumni': 'Your account has been archived as you have completed your program. Please contact your college admin for any queries.'
   };
 
   // Tab is already set correctly by server — no JS switching needed on load
@@ -84,6 +85,22 @@ document.addEventListener('DOMContentLoaded', function () {
       document.querySelector('.error-alert-text').textContent = 'Invalid email or password. Please try again.';
     }
     window.showError();
+
+    // If email is not verified, also show the resend form
+    if (errorParam === 'pending') {
+      const resendForm = document.getElementById('resend-form');
+      if (resendForm) {
+        resendForm.style.display = 'block';
+        // Copy email at submit time (not page-load) because #s-email is empty on redirect
+        resendForm.addEventListener('submit', function () {
+          const emailField = document.getElementById('s-email');
+          const hiddenEmail = document.getElementById('resend-email-input');
+          if (emailField && hiddenEmail) {
+            hiddenEmail.value = emailField.value.trim();
+          }
+        });
+      }
+    }
   }
 
   ['s-email', 's-password', 'a-email', 'a-password'].forEach(id => {

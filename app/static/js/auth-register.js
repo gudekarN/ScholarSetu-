@@ -220,7 +220,7 @@ const registerCsrfToken = registerCsrfMeta ? registerCsrfMeta.getAttribute('cont
         admin_name:  adminName,
         admin_email: adminEmail,
         password:    pw,
-        admin_phone: '+91' + (phone || '').replace(/\D/g, '')
+        admin_phone: (phone || '').replace(/\D/g, '')
       };
 
       // Lock button to prevent double submit

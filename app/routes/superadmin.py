@@ -1,6 +1,6 @@
 from flask import session
 from flask import render_template, redirect, url_for, make_response
-from app.models import SecretKeys, College, StepReports, Students, Notices, InviteTokens
+from app.models import SecretKeys, College, StepReports, Students, Notices, InviteTokens, GoogleSheets, NoticeReads
 from flask import jsonify
 from flask import request
 from flask import Blueprint
@@ -240,3 +240,120 @@ def clear_step_reports():
     except Exception:
         db.session.rollback()
         return jsonify({"success": False, "message": "Server error, please try again"})
+
+
+@superadmin_bp.route("/preview-reset", methods=["GET"])
+def preview_reset():
+    if "user_id" not in session or session["role"] != "superadmin":
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    # Students who will be promoted (non-alumni, not already in 4th Year)
+    students_to_promote = Students.query.filter(
+        Students.is_alumni == False,
+        Students.year.in_(["1st Year", "2nd Year", "3rd Year"])
+    ).count()
+
+    # 4th year students who will be marked as alumni
+    students_to_alumni = Students.query.filter_by(
+        year="4th Year", is_alumni=False
+    ).count()
+
+    # Active notices that will be archived
+    notices_to_archive = Notices.query.filter_by(is_active=True).count()
+
+    # NoticeReads rows tied to currently-active notices (will be deleted)
+    active_notice_ids = [
+        n.notice_id for n in Notices.query.filter_by(is_active=True)
+                                           .with_entities(Notices.notice_id).all()
+    ]
+    notice_reads_to_delete = NoticeReads.query.filter(
+        NoticeReads.notice_id.in_(active_notice_ids)
+    ).count() if active_notice_ids else 0
+
+    # Active google sheets that will be deactivated
+    sheets_to_deactivate = GoogleSheets.query.filter_by(is_active=True).count()
+
+    # Active invite tokens that will be deactivated
+    invite_tokens_to_deactivate = InviteTokens.query.filter_by(is_active=True).count()
+
+    return jsonify({
+        "success": True,
+        "students_to_promote": students_to_promote,
+        "students_to_alumni": students_to_alumni,
+        "notices_to_archive": notices_to_archive,
+        "notice_reads_to_delete": notice_reads_to_delete,
+        "sheets_to_deactivate": sheets_to_deactivate,
+        "invite_tokens_to_deactivate": invite_tokens_to_deactivate
+    })
+
+
+@superadmin_bp.route("/execute-reset", methods=["POST"])
+def execute_reset():
+    if "user_id" not in session or session["role"] != "superadmin":
+        return jsonify({"success": False, "message": "Unauthorized"}), 401
+
+    try:
+        # ── Step 1: Capture CURRENT 4th year students BEFORE any promotion ───────────────────
+        # These are the ones who completed 4th year — they become alumni.
+        # We must capture their IDs first, otherwise Step 2 (promotion)
+        # would push 3rd year students into "4th Year" and they would
+        # incorrectly be marked as alumni too.
+        graduating_ids = [
+            s.student_id for s in Students.query.filter_by(
+                year="4th Year", is_alumni=False
+            ).with_entities(Students.student_id).all()
+        ]
+
+        # ── Step 2: Promote students by one year ─────────────────────────────────────────────
+        # IMPORTANT: iterate in REVERSE so we don't double-promote.
+        # (iterating 1st→2nd first would cause those students to then
+        #  match the 2nd→3rd step and get promoted twice, and so on.)
+        promotion_order = [
+            ("3rd Year", "4th Year"),
+            ("2nd Year", "3rd Year"),
+            ("1st Year", "2nd Year"),
+        ]
+        for old_year, new_year in promotion_order:
+            Students.query.filter_by(year=old_year, is_alumni=False).update(
+                {"year": new_year}, synchronize_session="fetch"
+            )
+
+        # ── Step 3: Mark ONLY previously-captured 4th year students as alumni ────────────────
+        if graduating_ids:
+            Students.query.filter(Students.student_id.in_(graduating_ids)).update(
+                {"is_alumni": True}, synchronize_session="fetch"
+            )
+
+        # ── Step 3: Archive all active notices ────────────────────────────────────────────
+        active_notice_ids = [
+            n.notice_id for n in Notices.query.filter_by(is_active=True)
+                                               .with_entities(Notices.notice_id).all()
+        ]
+        Notices.query.filter_by(is_active=True).update(
+            {"is_active": False}, synchronize_session="fetch"
+        )
+
+        # ── Step 4: Delete NoticeReads for now-archived notices ───────────────────────
+        if active_notice_ids:
+            NoticeReads.query.filter(
+                NoticeReads.notice_id.in_(active_notice_ids)
+            ).delete(synchronize_session="fetch")
+
+        # ── Step 5: Deactivate all active google sheets ─────────────────────────────────
+        GoogleSheets.query.filter_by(is_active=True).update(
+            {"is_active": False}, synchronize_session="fetch"
+        )
+
+        # ── Step 6: Deactivate all active invite tokens ────────────────────────────────
+        InviteTokens.query.filter_by(is_active=True).update(
+            {"is_active": False}, synchronize_session="fetch"
+        )
+
+        # ── Commit all steps atomically ───────────────────────────────────────────────
+        db.session.commit()
+
+        return jsonify({"success": True, "message": "Academic year reset completed"})
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(e)})

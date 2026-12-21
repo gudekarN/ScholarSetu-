@@ -126,7 +126,7 @@ window.handleRegister = async function (e) {
                 email: result.email,
                 password: result.password,
                 prn: result.prn,
-                contact_number: '+91' + (result.contact || '').replace(/\D/g, ''),
+                contact_number: (result.contact || '').replace(/\D/g, ''),
                 department: result.dept,
                 year: result.year,
                 token: token

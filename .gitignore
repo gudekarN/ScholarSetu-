@@ -35,9 +35,6 @@ build/
 dist/
 *.egg-info/
 
-# Migrations versions (auto-generated)
-migrations/versions/
-
 # Temporary files
 *.swp
 *.tmp
@@ -48,9 +45,32 @@ migrations/versions/
 *.sqlite
 *.pyc
 *.pyo
-migrations/versions/*.pyc
 
 # Google OAuth secrets (NEVER commit)
 credentials.json
 token.json
 google_service_account.json
+
+# Git metadata (not needed in distributable archives)
+.git/
+
+# Command Code session files
+.commandcode/
+
+# Local runtime files
+*.db-journal
+*.db-wal
+*.db-shm
+scholarsetu.db
+
+# Package / archive outputs
+*.zip
+*.tar.gz
+*.tar.bz2
+
+# Backup files
+*.backup
+*.bak
+
+# Node modules (if any frontend tooling is added)
+node_modules/

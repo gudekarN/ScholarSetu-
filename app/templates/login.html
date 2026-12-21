@@ -114,6 +114,17 @@
       <span class="logo-tagline">Maharashtra Scholarship Guidance Platform</span>
     </div>
 
+    <!-- Flash messages (from Flask flash()) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash-msg flash-{{ category }}" role="alert" id="flash-msg-block">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
     <!-- Card -->
     <div class="card">
 
@@ -193,6 +204,21 @@
                 admin for the link.</span>
             </div>
           </div>
+
+          <!-- Resend verification form: shown by JS when ?error=pending -->
+          <form id="resend-form" action="{{ url_for('auth.resend_verification') }}"
+                method="POST" style="display:none; margin-top:1rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="email" id="resend-email-input" value="">
+            <p style="margin-bottom:0.5rem; font-size:13px; color:#6b7280; text-align:center;">
+              Didn't receive your verification email?
+            </p>
+            <button type="submit" class="btn-login"
+                    style="background:linear-gradient(135deg,#FF6B00,#ff8533); margin-top:0;">
+              Resend Verification Email
+            </button>
+          </form>
+
         </div>
 
         <!-- ── Admin Panel ── -->

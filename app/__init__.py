@@ -1,7 +1,7 @@
 from config import Config
 from flask import Flask, render_template
 from .routes import main_bp, auth_bp, admin_bp, student_bp, superadmin_bp
-from .extensions import db, mail, csrf, limiter
+from .extensions import db, mail, csrf, limiter, migrate
 
 def create_app():
 
@@ -9,6 +9,7 @@ def create_app():
     app.config.from_object(Config)
 
     db.init_app(app)
+    migrate.init_app(app, db)
     mail.init_app(app)
     csrf.init_app(app)
     limiter.init_app(app)
