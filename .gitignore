@@ -49,6 +49,9 @@ dist/
 # Google OAuth secrets (NEVER commit)
 credentials.json
 token.json
+token.backup.json
+token_old.backup
+credentials_old.backup
 google_service_account.json
 
 # Git metadata (not needed in distributable archives)
