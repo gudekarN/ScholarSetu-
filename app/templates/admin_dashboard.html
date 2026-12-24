@@ -459,6 +459,23 @@
                 <p class="locked-note">These columns are auto-populated. Students only fill custom columns you add.</p>
 
                 <div class="col-builder-card">
+                    <label class="col-builder-title" for="gen-department-scope" style="display:block;">Students to include</label>
+                    <select class="sd-filter" id="gen-department-scope" aria-label="Student department scope" style="display:block;">
+                        <option value="all">All Departments</option>
+                        <option value="specific">Specific Department</option>
+                    </select>
+                    <div id="gen-department-wrap" style="display:none;margin-top:12px;">
+                        <label for="gen-department-select" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Department</label>
+                        <select class="sd-filter" id="gen-department-select" aria-label="Select department" style="display:block;">
+                            <option value="">Choose a department</option>
+                            {% for department in departments %}
+                            <option value="{{ department }}">{{ department }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-builder-card">
                     <div class="col-builder-title">Add Custom Columns</div>
                     <div class="custom-col-list" id="gen-col-list"></div>
                     <div class="col-add-row">
@@ -494,7 +511,8 @@
                     Create Google Sheet
                 </button>
                 <p style="font-size:12.5px;color:var(--text-muted);margin-top:10px;">📝 A new sheet will be created and
-                    shared as "anyone with link can edit". Distribute the link via WhatsApp/Email.</p>
+                    shared with the selected students. They can edit their assigned row; all included students can view the full sheet.</p>
+                <p id="gen-invitation-result" role="status" style="display:none;font-size:13px;color:var(--text-muted);margin-top:8px;"></p>
 
                 <div id="active-sheets-section" style="margin-top:24px;">
                     <div id="sheets-warning"
@@ -513,7 +531,7 @@
             <section class="tab-panel" id="panel-upload" role="tabpanel">
                 <h2 class="panel-heading">Sync Google Sheet Data</h2>
                 <p class="panel-sub">Pick a sheet below and click Sync Now. Review the preview, then confirm to save
-                    into the database.</p>
+                    into the database. The server reads the Google Sheet again when you confirm.</p>
 
                 <div id="no-active-sheet-msg"
                     style="display:none; background:#fef3c7; border:1px solid #f59e0b; border-radius:10px; padding:16px 20px; color:#92400e; font-size:14px;">

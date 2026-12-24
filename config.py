@@ -26,6 +26,7 @@ class Config:
     MAIL_SERVER   = 'smtp-relay.brevo.com'
     MAIL_PORT     = 587
     MAIL_USE_TLS  = True
+    MAIL_TIMEOUT = int(os.getenv("MAIL_TIMEOUT", "15"))
     MAIL_USERNAME = os.getenv('MAIL_USERNAME')
     MAIL_PASSWORD = os.getenv('MAIL_PASSWORD')
     MAIL_SENDER_EMAIL = os.getenv("MAIL_SENDER_EMAIL", "noreply@scholarsetu.in")
@@ -33,5 +34,5 @@ class Config:
     MAIL_DEFAULT_SENDER = (MAIL_SENDER_NAME, MAIL_SENDER_EMAIL)
 
     # Google Sheets OAuth
-    # GOOGLE_OAUTH_CREDENTIALS = os.getenv("GOOGLE_OAUTH_CREDENTIALS", "credentials.json")
-    # GOOGLE_OAUTH_TOKEN = os.getenv("GOOGLE_OAUTH_TOKEN", "token.json")
+    GOOGLE_OAUTH_CREDENTIALS = os.getenv("GOOGLE_OAUTH_CREDENTIALS", "credentials.json")
+    GOOGLE_OAUTH_TOKEN = os.getenv("GOOGLE_OAUTH_TOKEN", "token.json")

@@ -2,6 +2,7 @@ from config import Config
 from flask import Flask, render_template
 from .routes import main_bp, auth_bp, admin_bp, student_bp, superadmin_bp
 from .extensions import db, mail, csrf, limiter, migrate
+from .services.google_sheets import reauthorize_google_sheets, GoogleSheetsAuthorizationError
 
 def create_app():
 
@@ -38,6 +39,19 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(student_bp)
     app.register_blueprint(superadmin_bp)
+
+    @app.cli.command("reauthorize-google-sheets")
+    def reauthorize_google_sheets_command():
+        """Refresh the local Google Sheets OAuth token in a browser."""
+        import click
+        try:
+            reauthorize_google_sheets(
+                token_path=app.config["GOOGLE_OAUTH_TOKEN"],
+                cred_path=app.config["GOOGLE_OAUTH_CREDENTIALS"],
+            )
+        except GoogleSheetsAuthorizationError as exc:
+            raise click.ClickException(str(exc)) from None
+        click.echo("Google Sheets OAuth authorization saved successfully.")
 
     # CSRF error handler
     from flask_wtf.csrf import CSRFError

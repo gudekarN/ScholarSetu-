@@ -173,3 +173,49 @@ class GoogleSheets(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_synced = db.Column(db.DateTime, nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class SheetGenerationRequests(db.Model):
+    __tablename__ = "sheet_generation_requests"
+    __table_args__ = (
+        db.UniqueConstraint("college_id", "request_key", name="uq_sheet_generation_college_key"),
+    )
+
+    request_id = db.Column(db.Integer, primary_key=True)
+    college_id = db.Column(db.Integer, db.ForeignKey("colleges.college_id"), nullable=False)
+    request_key = db.Column(db.String(64), nullable=False)
+    payload_hash = db.Column(db.String(64), nullable=False)
+    sheet_title = db.Column(db.String(300), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="creating")
+    google_sheet_record_id = db.Column(
+        db.Integer, db.ForeignKey("google_sheets.sheet_id", ondelete="SET NULL"), nullable=True
+    )
+    error_message = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+
+
+class SheetInvitations(db.Model):
+    __tablename__ = "sheet_invitations"
+    __table_args__ = (
+        db.UniqueConstraint("sheet_id", "student_id", name="uq_sheet_invitation_student"),
+    )
+
+    invitation_id = db.Column(db.Integer, primary_key=True)
+    sheet_id = db.Column(
+        db.Integer, db.ForeignKey("google_sheets.sheet_id", ondelete="CASCADE"), nullable=False
+    )
+    student_id = db.Column(
+        db.Integer, db.ForeignKey("students.student_id", ondelete="CASCADE"), nullable=False
+    )
+    recipient_email = db.Column(db.String(200), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    attempt_count = db.Column(db.Integer, nullable=False, default=0)
+    last_error = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(
+        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+    sent_at = db.Column(db.DateTime, nullable=True)

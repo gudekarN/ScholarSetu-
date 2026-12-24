@@ -533,8 +533,7 @@ async function upConfirm() {
     const btn = document.getElementById('up-confirm-btn');
     if (!btn) return;
 
-    const successRows = pendingRows.filter(r => r._status === 'success');
-    if (successRows.length === 0) {
+    if (!pendingRows.some(r => r._status === 'success')) {
         gToast('⚠️ No valid rows to save.');
         return;
     }
@@ -547,12 +546,12 @@ async function upConfirm() {
         const resp = await fetch('/admin/sync_sheet', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
-            body: JSON.stringify({ mode: 'confirm', rows: successRows, sheet_id: currentSyncSheetId })
+            body: JSON.stringify({ mode: 'confirm', sheet_id: currentSyncSheetId })
         });
         const data = await resp.json();
 
         if (data.success) {
-            gToast(`✅ ${data.saved} records saved to database.`);
+            gToast(`✅ ${data.saved} records saved. ${data.unmatched} unmatched and ${data.skipped} skipped.`);
             pendingRows = [];
             const resultEl = document.getElementById('upload-result');
             if (resultEl) resultEl.style.display = 'none';
@@ -709,12 +708,83 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── CREATE GOOGLE SHEET ───────────────────────────────────────────────────────
 
+const SHEET_CREATE_REQUEST_STORAGE_KEY = 'scholarsetu_pending_sheet_request';
+let inMemorySheetCreateRequest = null;
+
+function getSheetCreateRequestKey(payloadText) {
+    if (inMemorySheetCreateRequest?.payload === payloadText) {
+        return inMemorySheetCreateRequest.key;
+    }
+    try {
+        const previous = JSON.parse(localStorage.getItem(SHEET_CREATE_REQUEST_STORAGE_KEY) || 'null');
+        if (previous && previous.payload === payloadText && previous.key) {
+            inMemorySheetCreateRequest = previous;
+            return previous.key;
+        }
+    } catch { /* Replace unreadable browser state with a new idempotency key. */ }
+
+    const key = globalThis.crypto?.randomUUID
+        ? globalThis.crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+            const random = Math.floor(Math.random() * 16);
+            return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+        });
+    inMemorySheetCreateRequest = { key, payload: payloadText };
+    try {
+        localStorage.setItem(SHEET_CREATE_REQUEST_STORAGE_KEY, JSON.stringify(inMemorySheetCreateRequest));
+    } catch { /* The request still works; the key remains in memory for this attempt. */ }
+    return key;
+}
+
+function clearSheetCreateRequestKey(key) {
+    try {
+        const previous = JSON.parse(localStorage.getItem(SHEET_CREATE_REQUEST_STORAGE_KEY) || 'null');
+        if (previous?.key === key) localStorage.removeItem(SHEET_CREATE_REQUEST_STORAGE_KEY);
+    } catch { /* Ignore unavailable browser storage. */ }
+    if (inMemorySheetCreateRequest?.key === key) inMemorySheetCreateRequest = null;
+}
+
+async function fetchSheetCreateRequest(payload, requestKey) {
+    for (let attempt = 0; attempt < 15; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 120000);
+        let response;
+        let data;
+        try {
+            response = await fetch('/admin/generate_sheet', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
+                body: JSON.stringify({ ...payload, request_key: requestKey }),
+                signal: controller.signal
+            });
+            data = await response.json();
+        } finally {
+            clearTimeout(timeoutId);
+        }
+
+        if (response.status !== 202 || !data.processing) return { response, data };
+        await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+
+    return {
+        response: { status: 202 },
+        data: { success: false, processing: true, message: 'Sheet creation is still processing.' }
+    };
+}
+
 async function createSheet() {
     const btn = document.getElementById('gen-create-sheet-btn');
     if (!btn) return;
 
     const colItems = document.querySelectorAll('#gen-col-list .custom-col-item span');
     const customCols = Array.from(colItems).map(el => el.textContent.trim()).filter(Boolean);
+    const departmentScope = document.getElementById('gen-department-scope')?.value || 'all';
+    const department = document.getElementById('gen-department-select')?.value || '';
+
+    if (departmentScope === 'specific' && !department) {
+        gToast('⚠️ Choose a department before creating the sheet.');
+        return;
+    }
 
     if (customCols.length === 0) {
         if (!confirm('No custom columns added. Create sheet with default columns (Application ID, Scheme Name, Category, Status)?')) {
@@ -725,21 +795,39 @@ async function createSheet() {
     // Multi-sheet mode — no overwrite prompt needed
 
     const originalText = btn.innerHTML;
+    const invitationResult = document.getElementById('gen-invitation-result');
+    if (invitationResult) invitationResult.style.display = 'none';
     btn.innerHTML = `<svg style="width:15px;height:15px;animation:spin 1s linear infinite;vertical-align:middle;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> Creating…`;
     btn.disabled = true;
 
+    const payload = {
+        cols: customCols,
+        department_scope: departmentScope,
+        department: departmentScope === 'specific' ? department : null
+    };
+    const requestKey = getSheetCreateRequestKey(JSON.stringify(payload));
+
     try {
-        const resp = await fetch('/admin/generate_sheet', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
-            body: JSON.stringify({ cols: customCols })
-        });
-        const data = await resp.json();
+        const { data } = await fetchSheetCreateRequest({
+            cols: customCols,
+            department_scope: departmentScope,
+            department: departmentScope === 'specific' ? department : null
+        }, requestKey);
 
         if (data.success) {
-            gToast('✅ Google Sheet created successfully!');
+            clearSheetCreateRequestKey(requestKey);
+            const invitations = data.invitations || { succeeded: 0, pending: 0, failed: 0 };
+            if (invitationResult) {
+                invitationResult.textContent = `Sheet created. Invitations sent: ${invitations.succeeded || 0}; pending: ${invitations.pending || 0}; failed: ${invitations.failed || 0}.`;
+                invitationResult.style.display = 'block';
+            }
+            gToast(`✅ Google Sheet created. Invitations sent: ${invitations.succeeded}; failed: ${invitations.failed}.`);
             sessionStorage.removeItem(SHEETS_CACHE_KEY);
             loadAllSheets(true);
+        } else if (data.processing) {
+            gToast('Google Sheet creation is still running. Retry safely with the same settings in a moment.');
+        } else if (data.uncertain) {
+            gToast('Sheet creation may have completed. Check the active sheets before retrying.');
         } else {
             gToast('❌ Failed to create sheet: ' + (data.error || 'Unknown error'));
         }
@@ -755,6 +843,18 @@ async function createSheet() {
 
 let activeSheets = [];
 const SHEETS_CACHE_KEY = 'scholarsetu_sheets_cache';
+let invitationRefreshTimer = null;
+
+function scheduleInvitationStatusRefresh() {
+    if (invitationRefreshTimer) clearTimeout(invitationRefreshTimer);
+    invitationRefreshTimer = null;
+    const hasPendingInvitations = activeSheets.some(sheet =>
+        Number(sheet.invitations?.pending || 0) > 0
+    );
+    if (hasPendingInvitations) {
+        invitationRefreshTimer = setTimeout(() => loadAllSheets(true), 10000);
+    }
+}
 
 async function loadAllSheets(forceRefresh = false) {
     try {
@@ -767,6 +867,7 @@ async function loadAllSheets(forceRefresh = false) {
                     renderSheetsList('sheets-list-manage', 'manage');
                     renderSheetsList('sheets-list-sync', 'sync');
                     updateSheetsMeta();
+                    scheduleInvitationStatusRefresh();
                     return;
                 } catch {
                     sessionStorage.removeItem(SHEETS_CACHE_KEY);
@@ -784,6 +885,7 @@ async function loadAllSheets(forceRefresh = false) {
         renderSheetsList('sheets-list-manage', 'manage');
         renderSheetsList('sheets-list-sync', 'sync');
         updateSheetsMeta();
+        scheduleInvitationStatusRefresh();
     } catch (err) {
         console.error('Failed to load sheets:', err);
     }
@@ -826,6 +928,7 @@ function renderSheetsList(containerId, mode) {
         else if (action === 'rename') btn.addEventListener('click', () => renameSheetPrompt(sheetId));
         else if (action === 'delete') btn.addEventListener('click', () => deleteSheetConfirm(sheetId));
         else if (action === 'sync') btn.addEventListener('click', () => syncSpecificSheet(sheetId));
+        else if (action === 'retry-invitations') btn.addEventListener('click', () => retrySheetInvitations(sheetId, btn));
     });
 }
 
@@ -833,6 +936,14 @@ function sheetCardHtml(s, mode) {
     const safeName = escHtml(s.name);
     const safeUrl = escHtml(s.url);
     const lastSyncedTxt = s.last_synced ? `Last synced: ${s.last_synced}` : 'Never synced';
+    const invitations = s.invitations || {};
+    const invitationStatus = mode === 'sync' ? '' : `
+        <div style="font-size:12px; color:var(--text-muted); margin:0 0 10px;">
+            Invitations: ${Number(invitations.sent || 0)} sent, ${Number(invitations.pending || 0)} pending, ${Number(invitations.failed || 0)} failed.
+            ${(Number(invitations.pending || 0) > 0 || Number(invitations.failed || 0) > 0)
+                ? `<button data-action="retry-invitations" data-sheet-id="${s.sheet_id}" class="btn-ghost" style="padding:4px 9px; margin-left:6px;">Retry pending/failed</button>`
+                : ''}
+        </div>`;
 
     const actionButtons = mode === 'sync'
         ? `<button class="btn-saffron" data-action="sync" data-sheet-id="${s.sheet_id}" style="padding:8px 18px; display:inline-flex; align-items:center; gap:6px;">
@@ -855,6 +966,7 @@ function sheetCardHtml(s, mode) {
             <span style="font-size:12px; color:var(--text-muted); white-space:nowrap;">Created: ${s.created_at || ''}</span>
         </div>
         <input type="text" readonly value="${safeUrl}" style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:7px; font-size:12.5px; background:#f9f9f7; font-family:'DM Mono',monospace; margin-bottom:10px;">
+        ${invitationStatus}
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 ${actionButtons}
@@ -863,6 +975,37 @@ function sheetCardHtml(s, mode) {
             <button data-action="delete" data-sheet-id="${s.sheet_id}" style="background:none; border:1px solid #fecaca; color:#dc2626; border-radius:7px; padding:6px 10px; cursor:pointer; font-size:14px;" title="Delete sheet">🗑️</button>
         </div>
     </div>`;
+}
+
+async function retrySheetInvitations(sheetId, button) {
+    if (button?.disabled) return;
+    const originalText = button?.textContent;
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Queueing…';
+    }
+    try {
+        const response = await fetch('/admin/retry_sheet_invitations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': studentsCsrfToken },
+            body: JSON.stringify({ sheet_id: sheetId })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            gToast('Invitation retry failed: ' + (data.message || 'Please try again.'));
+            return;
+        }
+        gToast(`Invitation retry queued. ${data.invitations?.pending || 0} pending.`);
+        sessionStorage.removeItem(SHEETS_CACHE_KEY);
+        await loadAllSheets(true);
+    } catch (error) {
+        gToast('Network error while retrying invitations.');
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = originalText;
+        }
+    }
 }
 
 function copySheetLink(sheetId) {
@@ -1145,6 +1288,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // Create Sheet button
     const createBtn = document.getElementById('gen-create-sheet-btn');
     if (createBtn) createBtn.addEventListener('click', createSheet);
+
+    const departmentScope = document.getElementById('gen-department-scope');
+    const departmentWrap = document.getElementById('gen-department-wrap');
+    if (departmentScope && departmentWrap) {
+        departmentScope.addEventListener('change', () => {
+            departmentWrap.style.display = departmentScope.value === 'specific' ? 'block' : 'none';
+        });
+    }
 
     // Load all sheets on page load
     loadAllSheets(true);
