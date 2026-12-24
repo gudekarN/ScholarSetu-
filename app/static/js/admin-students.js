@@ -4,9 +4,11 @@ const studentsCsrfToken = studentsCsrfMeta ? studentsCsrfMeta.getAttribute('cont
 
 /* ── Shared green toast ── */
 function gToast(msg) {
+    const text = String(msg ?? '').trim();
+    const hasLeadingIcon = /^(?:✅|❌|⚠\uFE0F?|ℹ\uFE0F?)/.test(text);
     const t = document.createElement('div');
     t.className = 'g-toast';
-    t.textContent = '✅ ' + msg;
+    t.textContent = hasLeadingIcon ? text : '✅ ' + text;
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 3200);
 }
@@ -780,9 +782,23 @@ async function createSheet() {
     const customCols = Array.from(colItems).map(el => el.textContent.trim()).filter(Boolean);
     const departmentScope = document.getElementById('gen-department-scope')?.value || 'all';
     const department = document.getElementById('gen-department-select')?.value || '';
+    const sheetNameInput = document.getElementById('gen-sheet-name');
+    const sheetName = (sheetNameInput?.value || '').trim();
 
     if (departmentScope === 'specific' && !department) {
         gToast('⚠️ Choose a department before creating the sheet.');
+        return;
+    }
+
+    if (!sheetName) {
+        gToast('⚠️ Enter a spreadsheet name before creating the sheet.');
+        sheetNameInput?.focus();
+        return;
+    }
+
+    if (sheetName.length > 100) {
+        gToast('⚠️ Spreadsheet name must be 100 characters or fewer.');
+        sheetNameInput?.focus();
         return;
     }
 
@@ -801,6 +817,7 @@ async function createSheet() {
     btn.disabled = true;
 
     const payload = {
+        sheet_name: sheetName,
         cols: customCols,
         department_scope: departmentScope,
         department: departmentScope === 'specific' ? department : null
@@ -808,14 +825,11 @@ async function createSheet() {
     const requestKey = getSheetCreateRequestKey(JSON.stringify(payload));
 
     try {
-        const { data } = await fetchSheetCreateRequest({
-            cols: customCols,
-            department_scope: departmentScope,
-            department: departmentScope === 'specific' ? department : null
-        }, requestKey);
+        const { data } = await fetchSheetCreateRequest(payload, requestKey);
 
         if (data.success) {
             clearSheetCreateRequestKey(requestKey);
+            if (sheetNameInput) sheetNameInput.value = '';
             const invitations = data.invitations || { succeeded: 0, pending: 0, failed: 0 };
             if (invitationResult) {
                 invitationResult.textContent = `Sheet created. Invitations sent: ${invitations.succeeded || 0}; pending: ${invitations.pending || 0}; failed: ${invitations.failed || 0}.`;
@@ -825,9 +839,9 @@ async function createSheet() {
             sessionStorage.removeItem(SHEETS_CACHE_KEY);
             loadAllSheets(true);
         } else if (data.processing) {
-            gToast('Google Sheet creation is still running. Retry safely with the same settings in a moment.');
+            gToast('⚠️ Google Sheet creation is still running. Retry safely with the same settings in a moment.');
         } else if (data.uncertain) {
-            gToast('Sheet creation may have completed. Check the active sheets before retrying.');
+            gToast('⚠️ Sheet creation may have completed. Check the active sheets before retrying.');
         } else {
             gToast('❌ Failed to create sheet: ' + (data.error || 'Unknown error'));
         }
@@ -992,14 +1006,14 @@ async function retrySheetInvitations(sheetId, button) {
         });
         const data = await response.json();
         if (!response.ok || !data.success) {
-            gToast('Invitation retry failed: ' + (data.message || 'Please try again.'));
+            gToast('❌ Invitation retry failed: ' + (data.message || 'Please try again.'));
             return;
         }
         gToast(`Invitation retry queued. ${data.invitations?.pending || 0} pending.`);
         sessionStorage.removeItem(SHEETS_CACHE_KEY);
         await loadAllSheets(true);
     } catch (error) {
-        gToast('Network error while retrying invitations.');
+        gToast('❌ Network error while retrying invitations.');
     } finally {
         if (button) {
             button.disabled = false;

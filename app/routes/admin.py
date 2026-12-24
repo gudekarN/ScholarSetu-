@@ -629,6 +629,15 @@ def generate_sheet():
             }), 409
 
         data = request.get_json() or {}
+        raw_sheet_name = data.get('sheet_name')
+        if raw_sheet_name is not None and not isinstance(raw_sheet_name, str):
+            return jsonify({"success": False, "error": "Spreadsheet name must be text."}), 400
+        sheet_name = (raw_sheet_name or "").strip()
+        if not sheet_name:
+            return jsonify({"success": False, "error": "Spreadsheet name is required."}), 400
+        if len(sheet_name) > 100:
+            return jsonify({"success": False, "error": "Spreadsheet name must be 100 characters or fewer."}), 400
+
         custom_cols = data.get('cols') or []
         if not isinstance(custom_cols, list):
             return jsonify({"success": False, "error": "Custom columns must be a list."}), 400
@@ -692,6 +701,7 @@ def generate_sheet():
             }), 400
 
         request_payload = {
+            "sheet_name": sheet_name,
             "columns": custom_cols,
             "department_scope": department_scope,
             "department": department if department_scope == "specific" else None
@@ -713,12 +723,11 @@ def generate_sheet():
                 SheetGenerationRequests, generation_request.request_id
             )
         else:
-            timestamp = datetime.utcnow().strftime('%Y-%m-%d %H:%M')
             generation_request = SheetGenerationRequests(
                 college_id=session["user_id"],
                 request_key=request_key,
                 payload_hash=payload_hash,
-                sheet_title=f"{college_name} - Student Data - {timestamp} - {request_key[:8]}",
+                sheet_title=sheet_name,
                 status="creating"
             )
             db.session.add(generation_request)
@@ -953,15 +962,12 @@ def generate_sheet():
             )
             existing_editor_emails.add(student_email_key)
 
-        # Default name = comma-joined column names, capped at 50 chars
-        default_name = ", ".join(custom_cols)[:50]
-
-        # Save to DB
+        # Save to DB using the validated custom spreadsheet name
         new_sheet = GoogleSheets(
             college_id=session['user_id'],
             google_sheet_url=spreadsheet_url,
             google_sheet_id=spreadsheet_id,
-            custom_name=default_name,
+            custom_name=sheet_name,
             columns_json=_json.dumps(custom_cols),
             is_active=True
         )

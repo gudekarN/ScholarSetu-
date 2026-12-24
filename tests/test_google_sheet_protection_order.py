@@ -171,9 +171,17 @@ class SheetProtectionOrderTests(unittest.TestCase):
         db.session.remove()
         self.app_context.pop()
 
-    def _request(self, request_key=None, department_scope="all", department=None, extra_json=None):
+    def _request(
+        self,
+        request_key=None,
+        department_scope="all",
+        department=None,
+        extra_json=None,
+        sheet_name="Test Sheet",
+    ):
         payload = {
             "request_key": request_key or str(uuid.uuid4()),
+            "sheet_name": sheet_name,
             "cols": ["Application ID"],
             "department_scope": department_scope,
             "department": department,
@@ -196,6 +204,7 @@ class SheetProtectionOrderTests(unittest.TestCase):
         request_key=None,
         owner_email="scholarsetu.platform@gmail.com",
         extra_json=None,
+        sheet_name="Test Sheet",
     ):
         google_client = FakeGoogleClient(
             events,
@@ -206,7 +215,10 @@ class SheetProtectionOrderTests(unittest.TestCase):
         next_protection_id = 100
 
         def create_spreadsheet(*args, **kwargs):
-            events.append(("create", kwargs))
+            recorded = dict(kwargs)
+            if len(args) >= 2:
+                recorded["title"] = args[1]
+            events.append(("create", recorded))
             return {
                 "spreadsheetId": "test-sheet-id",
                 "spreadsheetUrl": "https://docs.google.test/sheets/test-sheet-id",
@@ -265,6 +277,7 @@ class SheetProtectionOrderTests(unittest.TestCase):
                 department_scope=department_scope,
                 department=department,
                 extra_json=extra_json,
+                sheet_name=sheet_name,
             )
         return response, google_client
 
@@ -434,6 +447,7 @@ class SheetProtectionOrderTests(unittest.TestCase):
                 "/admin/generate_sheet",
                 json={
                     "request_key": created["request_key"],
+                    "sheet_name": "Test Sheet",
                     "cols": ["Application ID"],
                     "department_scope": "all",
                 },
@@ -872,5 +886,66 @@ class SheetProtectionOrderTests(unittest.TestCase):
         shared_emails = [event[2] for event in events if event[0] == "share"]
         self.assertEqual(shared_emails, ["admin@example.test"])
         self.assertEqual(SheetInvitations.query.count(), 0)
+
+    def test_custom_sheet_name_trimmed_and_used_for_specific_department(self):
+        events = []
+        response, _ = self._run_with_google_mocks(
+            events,
+            department_scope="specific",
+            department="IT",
+            sheet_name="   IT Scholarship Verification 2026   ",
+        )
+        self.assertEqual(response.status_code, 200)
+        create_event = next(event for event in events if event[0] == "create")
+        self.assertEqual(create_event[1]["title"], "IT Scholarship Verification 2026")
+        sheet = GoogleSheets.query.filter_by(google_sheet_id="test-sheet-id").one()
+        self.assertEqual(sheet.custom_name, "IT Scholarship Verification 2026")
+        gen_row = SheetGenerationRequests.query.filter_by(college_id=self.college_id).one()
+        self.assertEqual(gen_row.sheet_title, "IT Scholarship Verification 2026")
+
+        # Replaying with a different sheet_name for the same request_key must conflict.
+        conflict = self.client.post(
+            "/admin/generate_sheet",
+            json={
+                "request_key": response.get_json()["request_key"],
+                "sheet_name": "Different Name",
+                "cols": ["Application ID"],
+                "department_scope": "specific",
+                "department": "IT",
+            },
+        )
+        self.assertEqual(conflict.status_code, 409)
+
+    def test_custom_sheet_name_used_for_all_departments(self):
+        events = []
+        response, _ = self._run_with_google_mocks(
+            events,
+            department_scope="all",
+            sheet_name="  All Dept Scholarship Sheet 2026 ",
+        )
+        self.assertEqual(response.status_code, 200)
+        create_event = next(event for event in events if event[0] == "create")
+        self.assertEqual(create_event[1]["title"], "All Dept Scholarship Sheet 2026")
+        sheet = GoogleSheets.query.filter_by(google_sheet_id="test-sheet-id").one()
+        self.assertEqual(sheet.custom_name, "All Dept Scholarship Sheet 2026")
+        gen_row = SheetGenerationRequests.query.filter_by(college_id=self.college_id).one()
+        self.assertEqual(gen_row.sheet_title, "All Dept Scholarship Sheet 2026")
+
+    def test_invalid_sheet_name_rejected_before_google_api(self):
+        for bad_name in ("", "   ", "\t\n", None, 123, "A" * 101):
+            with self.subTest(bad_name=bad_name):
+                with patch.object(admin_routes, "get_gspread_client") as get_client:
+                    response = self.client.post(
+                        "/admin/generate_sheet",
+                        json={
+                            "request_key": str(uuid.uuid4()),
+                            "sheet_name": bad_name,
+                            "cols": ["Application ID"],
+                            "department_scope": "all",
+                        },
+                    )
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(response.get_json()["success"])
+                get_client.assert_not_called()
 if __name__ == "__main__":
     unittest.main()
