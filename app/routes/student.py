@@ -260,6 +260,141 @@ def _parse_ssc_status(raw_value):
     return None, "SSC status must be Pass or Fail."
 
 
+def _parse_optional_percentage(raw_value, field_label):
+    """Parse an optional percentage in [0, 100]. Blank/missing returns (None, None)."""
+    if raw_value is None:
+        return None, None
+    if isinstance(raw_value, bool):
+        return None, f"{field_label} must be a valid number between 0 and 100."
+    if isinstance(raw_value, str):
+        stripped = raw_value.strip()
+        if not stripped:
+            return None, None
+        try:
+            value = float(stripped)
+        except ValueError:
+            return None, f"{field_label} must be a valid number between 0 and 100."
+    elif isinstance(raw_value, (int, float)):
+        value = float(raw_value)
+    else:
+        return None, f"{field_label} must be a valid number between 0 and 100."
+
+    if not math.isfinite(value) or value < 0 or value > 100:
+        return None, f"{field_label} must be between 0 and 100."
+    return value, None
+
+
+def _parse_optional_choice(raw_value, allowed_map, field_label, allowed_display):
+    if raw_value is None:
+        return None, None
+    if not isinstance(raw_value, str):
+        return None, f"{field_label} must be one of: {allowed_display}."
+    cleaned = raw_value.strip().casefold()
+    if not cleaned:
+        return None, None
+    canonical = allowed_map.get(cleaned)
+    if canonical is None:
+        return None, f"{field_label} must be one of: {allowed_display}."
+    return canonical, None
+
+
+def _parse_optional_year(raw_value):
+    """Parse nullable academic year of study without defaulting missing values to 1."""
+    if raw_value is None:
+        return None, None
+    if isinstance(raw_value, bool):
+        return None, "Year of study must be a positive whole number."
+    if isinstance(raw_value, str):
+        stripped = raw_value.strip()
+        if not stripped:
+            return None, None
+        if not re.fullmatch(r'\d+', stripped):
+            return None, "Year of study must be a positive whole number."
+        value = int(stripped)
+    elif isinstance(raw_value, int):
+        value = raw_value
+    else:
+        return None, "Year of study must be a positive whole number."
+
+    if value < 1 or value > 5:
+        return None, "Year of study must be between 1 and 5."
+    return value, None
+
+
+_ALLOWED_CLASSES = {
+    "11th": "11th",
+    "11": "11th",
+    "12th": "12th",
+    "12": "12th",
+}
+
+_ALLOWED_STREAMS = {
+    "arts": "Arts",
+    "commerce": "Commerce",
+    "science": "Science",
+    "law": "Law",
+    "education": "Education",
+    "other": "Other",
+}
+
+# Structured course code -> (level, types, canonical_courses, derived_stream)
+# types[0] preserves backward compatibility with scalar course_type checks until Step 3.
+COURSE_MAP = {
+    # School (do not assume 11th vs 12th from the combined option)
+    'School-11-12':     ('School', ('School',), (), None),
+    # UG - Technical
+    'UG-BE-BTech':      ('UG', ('Technical',), ('BE/BTech',), None),
+    'UG-BArch':         ('UG', ('Technical',), ('BArch',), None),
+    'UG-BPharm':        ('UG', ('Technical',), ('BPharm',), None),
+    'UG-BCA':           ('UG', ('Technical',), ('BCA',), None),
+    'UG-BBA':           ('UG', ('Technical',), ('BBA',), None),
+    # UG - Professional / Medical / Agriculture
+    'UG-MBBS':          ('UG', ('Professional', 'Medical'), ('MBBS',), None),
+    'UG-BDS':           ('UG', ('Professional', 'Medical'), ('BDS',), None),
+    'UG-BAMS':          ('UG', ('Professional', 'Medical'), ('BAMS',), None),
+    'UG-BHMS':          ('UG', ('Professional', 'Medical'), ('BHMS',), None),
+    'UG-BUMS':          ('UG', ('Professional', 'Medical'), ('BUMS',), None),
+    'UG-BPT':           ('UG', ('Professional', 'Medical'), ('BPTH',), None),
+    'UG-BSc-Nursing':   ('UG', ('Professional', 'Medical'), ('BSc Nursing',), None),
+    'UG-BSc-Agri':      ('UG', ('Professional', 'Agriculture'), ('BSc Agri',), None),
+    'UG-LLB':           ('UG', ('Professional',), ('LLB',), 'Law'),
+    'UG-BEd':           ('UG', ('Professional',), ('BEd',), 'Education'),
+    'UG-Other-Prof':    ('UG', ('Professional',), (), None),
+    # UG - Non-Professional / Science
+    'UG-BA':            ('UG', ('Non-Professional',), ('BA',), 'Arts'),
+    'UG-BCom':          ('UG', ('Non-Professional',), ('BCom',), 'Commerce'),
+    'UG-BSc':           ('UG', ('Non-Professional', 'Science'), ('BSc',), 'Science'),
+    'UG-BFA':           ('UG', ('Non-Professional',), ('BFA',), None),
+    'UG-BJMC':          ('UG', ('Non-Professional',), ('BJMC',), None),
+    'UG-Other-NonProf': ('UG', ('Non-Professional',), (), None),
+    # PG - Technical
+    'PG-ME-MTech':      ('PG', ('Technical',), ('ME/MTech',), None),
+    'PG-MPharm':        ('PG', ('Technical',), ('MPharm',), None),
+    'PG-MCA':           ('PG', ('Technical',), ('MCA',), None),
+    'PG-MBA':           ('PG', ('Technical',), ('MBA',), None),
+    # PG - Professional / Medical
+    'PG-MD-MS':         ('PG', ('Professional', 'Medical'), ('MD', 'MS'), None),
+    'PG-LLM':           ('PG', ('Professional',), ('LLM',), 'Law'),
+    'PG-Other-Prof':    ('PG', ('Professional',), (), None),
+    # PG - Non-Professional / Science
+    'PG-MA':            ('PG', ('Non-Professional',), ('MA',), 'Arts'),
+    'PG-MCom':          ('PG', ('Non-Professional',), ('MCom',), 'Commerce'),
+    'PG-MSc':           ('PG', ('Non-Professional', 'Science'), ('MSc',), 'Science'),
+    'PG-Other-NonProf': ('PG', ('Non-Professional',), (), None),
+    # Diploma
+    'Diploma-Engg':     ('Diploma', ('Technical',), ('Diploma Engg',), None),
+    'Diploma-Pharm':    ('Diploma', ('Technical',), ('Diploma Pharm',), None),
+    'Diploma-Hotel':    ('Diploma', ('Technical',), ('Diploma Hotel',), None),
+    'Diploma-Other':    ('Diploma', ('Technical',), (), None),
+    # ITI
+    'ITI':              ('ITI', ('Vocational',), ('ITI',), None),
+    # PhD / Research
+    'PhD-Tech':         ('PhD', ('Technical', 'Research'), (), None),
+    'PhD-Prof':         ('PhD', ('Professional', 'Research'), (), None),
+    'PhD-NonProf':      ('PhD', ('Non-Professional', 'Research'), (), None),
+}
+
+
 @student_bp.route('/check_eligibility', methods=['POST'])
 def check_eligibility_route():
     if session.get('role') != 'student':
@@ -274,64 +409,62 @@ def check_eligibility_route():
     if ssc_error:
         return jsonify({"success": False, "message": ssc_error}), 400
 
-    # Course code → (course_level, course_type) mapping
-    COURSE_MAP = {
-        # School
-        'School-11-12':    ('School', None),
-        # UG - Technical
-        'UG-BE-BTech':     ('UG', 'Technical'),
-        'UG-BArch':        ('UG', 'Technical'),
-        'UG-BPharm':       ('UG', 'Technical'),
-        'UG-BCA':          ('UG', 'Technical'),
-        'UG-BBA':          ('UG', 'Technical'),
-        # UG - Professional
-        'UG-MBBS':         ('UG', 'Professional'),
-        'UG-BDS':          ('UG', 'Professional'),
-        'UG-BAMS':         ('UG', 'Professional'),
-        'UG-BHMS':         ('UG', 'Professional'),
-        'UG-BUMS':         ('UG', 'Professional'),
-        'UG-BPT':          ('UG', 'Professional'),
-        'UG-BSc-Nursing':  ('UG', 'Professional'),
-        'UG-BSc-Agri':     ('UG', 'Professional'),
-        'UG-LLB':          ('UG', 'Professional'),
-        'UG-BEd':          ('UG', 'Professional'),
-        'UG-Other-Prof':   ('UG', 'Professional'),
-        # UG - Non-Professional
-        'UG-BA':           ('UG', 'Non-Professional'),
-        'UG-BCom':         ('UG', 'Non-Professional'),
-        'UG-BSc':          ('UG', 'Non-Professional'),
-        'UG-BFA':          ('UG', 'Non-Professional'),
-        'UG-BJMC':         ('UG', 'Non-Professional'),
-        'UG-Other-NonProf':('UG', 'Non-Professional'),
-        # PG - Technical
-        'PG-ME-MTech':     ('PG', 'Technical'),
-        'PG-MPharm':       ('PG', 'Technical'),
-        'PG-MCA':          ('PG', 'Technical'),
-        'PG-MBA':          ('PG', 'Technical'),
-        # PG - Professional
-        'PG-MD-MS':        ('PG', 'Professional'),
-        'PG-LLM':          ('PG', 'Professional'),
-        'PG-Other-Prof':   ('PG', 'Professional'),
-        # PG - Non-Professional
-        'PG-MA':           ('PG', 'Non-Professional'),
-        'PG-MCom':         ('PG', 'Non-Professional'),
-        'PG-MSc':          ('PG', 'Non-Professional'),
-        'PG-Other-NonProf':('PG', 'Non-Professional'),
-        # Diploma
-        'Diploma-Engg':    ('Diploma', 'Technical'),
-        'Diploma-Pharm':   ('Diploma', 'Technical'),
-        'Diploma-Hotel':   ('Diploma', 'Technical'),
-        'Diploma-Other':   ('Diploma', 'Technical'),
-        # ITI
-        'ITI':             ('ITI', 'Vocational'),
-        # PhD
-        'PhD-Tech':        ('PhD', 'Technical'),
-        'PhD-Prof':        ('PhD', 'Professional'),
-        'PhD-NonProf':     ('PhD', 'Non-Professional'),
-    }
+    year_value, year_error = _parse_optional_year(data.get("year"))
+    if year_error:
+        return jsonify({"success": False, "message": year_error}), 400
 
-    course_code = data.get("course")
-    course_level, course_type = COURSE_MAP.get(course_code, (None, None))
+    current_class, class_error = _parse_optional_choice(
+        data.get("current_class"), _ALLOWED_CLASSES, "Current class", "11th, 12th"
+    )
+    if class_error:
+        return jsonify({"success": False, "message": class_error}), 400
+
+    stream_display = "Arts, Commerce, Science, Law, Education, Other"
+    stream, stream_error = _parse_optional_choice(
+        data.get("stream"), _ALLOWED_STREAMS, "Stream", stream_display
+    )
+    if stream_error:
+        return jsonify({"success": False, "message": stream_error}), 400
+
+    hsc_stream, hsc_stream_error = _parse_optional_choice(
+        data.get("hsc_stream"), _ALLOWED_STREAMS, "HSC stream", stream_display
+    )
+    if hsc_stream_error:
+        return jsonify({"success": False, "message": hsc_stream_error}), 400
+
+    graduation_stream, grad_stream_error = _parse_optional_choice(
+        data.get("graduation_stream"), _ALLOWED_STREAMS, "Graduation stream", stream_display
+    )
+    if grad_stream_error:
+        return jsonify({"success": False, "message": grad_stream_error}), 400
+
+    parsed_percentages = {}
+    for key, label in (
+        ("ssc_percentage", "SSC percentage"),
+        ("hsc_percentage", "HSC percentage"),
+        ("hsc_math_percentage", "HSC Mathematics percentage"),
+        ("hsc_physics_percentage", "HSC Physics percentage"),
+        ("graduation_percentage", "Graduation percentage"),
+    ):
+        value, error = _parse_optional_percentage(data.get(key), label)
+        if error:
+            return jsonify({"success": False, "message": error}), 400
+        parsed_percentages[key] = value
+
+    raw_course = data.get("course")
+    course_code = raw_course.strip() if isinstance(raw_course, str) and raw_course.strip() else None
+    course_meta = COURSE_MAP.get(course_code)
+    if course_meta:
+        course_level, course_types, canonical_courses, derived_stream = course_meta
+    else:
+        course_level, course_types, canonical_courses, derived_stream = None, (), (), None
+
+    if derived_stream is not None and stream is not None and stream != derived_stream:
+        return jsonify({
+            "success": False,
+            "message": f"Stream '{stream}' conflicts with the selected course stream '{derived_stream}'."
+        }), 400
+    effective_stream = derived_stream if derived_stream is not None else stream
 
     inputs = {
         "domicile":              data.get("domicile"),
@@ -339,11 +472,23 @@ def check_eligibility_route():
         "religion":              data.get("religion"),
         "income":                income_value,
         "ssc_status":            ssc_status,
+        "course_code":           course_code,
         "course_level":          course_level,
-        "course_type":           course_type,
+        "course_type":           course_types[0] if course_types else None,
+        "course_types":          course_types,
+        "canonical_courses":     canonical_courses,
+        "current_class":         current_class,
+        "stream":                effective_stream,
         "admission_type":        data.get("admission_type"),
-        "year":                  data.get("year"),
+        "year":                  year_value,
         "percentage":            data.get("percentage"),
+        "ssc_percentage":        parsed_percentages["ssc_percentage"],
+        "hsc_percentage":        parsed_percentages["hsc_percentage"],
+        "hsc_stream":            hsc_stream,
+        "hsc_math_percentage":   parsed_percentages["hsc_math_percentage"],
+        "hsc_physics_percentage": parsed_percentages["hsc_physics_percentage"],
+        "graduation_stream":     graduation_stream,
+        "graduation_percentage": parsed_percentages["graduation_percentage"],
         "gap_years":             data.get("gap_years"),
         "applicant_type":        data.get("applicant_type"),
         "disability":            data.get("disability"),
