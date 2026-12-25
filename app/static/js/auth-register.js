@@ -210,7 +210,7 @@ const registerCsrfToken = registerCsrfMeta ? registerCsrfMeta.getAttribute('cont
       if (!cpw || pw !== cpw)                       { showErr('confirmPassword', true); valid = false; }
 
       const phoneDigits = phone.replace(/\D/g, '');
-      if (!phone || phoneDigits.length < 10) { showErr('adminPhone', true); valid = false; }
+      if (!/^[6-9]\d{9}$/.test(phoneDigits)) { showErr('adminPhone', true, 'Enter a valid 10-digit Indian mobile number'); valid = false; }
 
       if (!valid) return; // Stop here if frontend validation fails
 
@@ -248,6 +248,10 @@ const registerCsrfToken = registerCsrfMeta ? registerCsrfMeta.getAttribute('cont
             showErr('secretKey', true, data.message);
           } else if (data.field === 'admin_email') {
             showErr('adminEmail', true, data.message);
+          } else if (data.field === 'admin_phone') {
+            showErr('adminPhone', true, data.message);
+          } else if (data.field === 'password') {
+            showErr('adminPassword', true, data.message);
           } else {
             // Fallback for unexpected errors
             showErr('adminEmail', true, data.message || 'Something went wrong. Please try again.');

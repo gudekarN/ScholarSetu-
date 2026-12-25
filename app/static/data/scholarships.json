@@ -24,7 +24,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -156,7 +157,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": 250000,
-                "max": null
+                "max": null,
+                "min_op": "gt"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -354,7 +356,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 4,
@@ -622,18 +627,29 @@
             "income_criteria": null,
             "income_slabs": [
                 {
+                    "min": null,
+                    "min_op": null,
                     "max": 250000,
+                    "max_op": "lte",
+                    "ssc_status": "Pass",
                     "condition": "SSC Pass",
                     "benefit": "As per Government Of India Post-Matric Scholarship"
                 },
                 {
                     "min": 250000,
+                    "min_op": "gt",
                     "max": 800000,
+                    "max_op": "lte",
+                    "ssc_status": "Pass",
                     "condition": "SSC Pass",
                     "benefit": "100% Course Fee Reimbursement"
                 },
                 {
+                    "min": null,
+                    "min_op": null,
                     "max": 800000,
+                    "max_op": "lte",
+                    "ssc_status": "Fail",
                     "condition": "SSC Fail",
                     "benefit": "100% Course Fee Reimbursement"
                 }
@@ -753,7 +769,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -877,7 +894,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": 250000,
-                "max": null
+                "max": null,
+                "min_op": "gt"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -984,7 +1002,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": 250000,
-                "max": null
+                "max": null,
+                "min_op": "gt"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -1067,7 +1086,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "unverified_conditions": [
+            "income_upper_cap_and_ssc_branch"
+        ]
     },
     {
         "scheme_id": 10,
@@ -1093,7 +1115,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -1168,11 +1191,17 @@
         "course_constraints": [],
         "income_logic": [
             {
+                "min": null,
+                "min_op": null,
                 "max": 250000,
+                "max_op": "lte",
                 "benefit": "Maintenance Allowance"
             },
             {
                 "min": 250000,
+                "min_op": "gt",
+                "max": null,
+                "max_op": null,
                 "benefit": "Eligible for Freeship Scheme"
             }
         ],
@@ -1220,18 +1249,29 @@
             "income_criteria": null,
             "income_slabs": [
                 {
+                    "min": null,
+                    "min_op": null,
                     "max": 250000,
+                    "max_op": "lte",
+                    "ssc_status": "Pass",
                     "condition": "SSC Pass",
                     "benefit": "As per Government Of India Post-Matric Scholarship"
                 },
                 {
                     "min": 250000,
+                    "min_op": "gt",
                     "max": 800000,
+                    "max_op": "lte",
+                    "ssc_status": "Pass",
                     "condition": "SSC Pass",
                     "benefit": "100% Course Fee Reimbursement"
                 },
                 {
+                    "min": null,
+                    "min_op": null,
                     "max": 800000,
+                    "max_op": "lte",
+                    "ssc_status": "Fail",
                     "condition": "SSC Fail",
                     "benefit": "100% Course Fee Reimbursement"
                 }
@@ -1353,7 +1393,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -1604,7 +1645,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 14,
@@ -1742,7 +1786,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 15,
@@ -1872,7 +1919,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -2018,7 +2066,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -2265,7 +2314,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 19,
@@ -2391,7 +2443,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 20,
@@ -2512,7 +2567,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 21,
@@ -2539,7 +2597,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 250000
+                "max": 250000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -2780,7 +2839,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 23,
@@ -2811,7 +2873,8 @@
                 "max": 800000,
                 "special_case": {
                     "non_professional_courses_max": 100000
-                }
+                },
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -2911,7 +2974,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "unverified_conditions": [
+            "non_professional_income_branch"
+        ]
     },
     {
         "scheme_id": 24,
@@ -2938,7 +3004,8 @@
             "nationality": "India",
             "income_criteria": {
                 "min": null,
-                "max": 800000
+                "max": 800000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -3176,7 +3243,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 800000
+                "max": 800000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -3311,7 +3379,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 800000
+                "max": 800000,
+                "max_op": "lt"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -3533,7 +3602,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 29,
@@ -3780,7 +3852,8 @@
             "nationality": null,
             "income_criteria": {
                 "min": null,
-                "max": 75000
+                "max": 75000,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -4891,7 +4964,13 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "unverified_conditions": [
+            "non_professional_income_branch"
+        ],
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 41,
@@ -4917,7 +4996,8 @@
             "nationality": null,
             "income_criteria": {
                 "max": 800000,
-                "min": null
+                "min": null,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -5118,7 +5198,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A0D73B666D1DADFB476AD7228CCFCCECE862BCF76CF63E6DB",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 43,
@@ -5231,7 +5314,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A3DED9E25855FB26766A86AA048E5C167661433728284252E",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 44,
@@ -5262,7 +5348,8 @@
             "nationality": null,
             "income_criteria": {
                 "max": 800000,
-                "min": null
+                "min": null,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -5489,6 +5576,9 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "income_criteria": "needs_official_verification"
+        }
     }
 ]

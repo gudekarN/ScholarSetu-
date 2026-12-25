@@ -511,14 +511,21 @@
                             </div>
 
                             <div class="elig-field">
-                                <label class="elig-label" for="elig-income">Annual Family Income</label>
-                                <select class="elig-select" id="elig-income" name="income" required>
-                                    <option value="">— Select —</option>
-                                    <option value="below1L">Below ₹1 Lakh</option>
-                                    <option value="1to2.5L">₹1L – ₹2.5L</option>
-                                    <option value="2.5to6L">₹2.5L – ₹6L</option>
-                                    <option value="6to8L">₹6L – ₹8L</option>
-                                    <option value="above8L">Above ₹8L</option>
+                                <label class="elig-label" for="elig-income">Annual Family Income (₹)</label>
+                                <input class="elig-select" type="number" id="elig-income" name="income"
+                                    min="0" max="100000000" step="1" inputmode="numeric"
+                                    placeholder="e.g. 75000" required>
+                                <small class="elig-hint" style="display:block;margin-top:4px;font-size:11.5px;color:var(--text-muted);">
+                                    Enter exact annual income in whole rupees from your income certificate (form accepts ₹0–₹10,00,00,000 as an app input limit, not a scholarship threshold).
+                                </small>
+                            </div>
+
+                            <div class="elig-field">
+                                <label class="elig-label" for="elig-ssc-status">SSC (10th) Status <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <select class="elig-select" id="elig-ssc-status" name="ssc_status">
+                                    <option value="">— Not specified —</option>
+                                    <option value="Pass">SSC Pass</option>
+                                    <option value="Fail">SSC Fail</option>
                                 </select>
                             </div>
 

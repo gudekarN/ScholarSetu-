@@ -49,15 +49,29 @@ async function runEligibilityCheck(e) {
         return;
     }
 
-    // Income — upper bound of bracket aligned to MahaDBT thresholds
-    const incomeMap = {
-        'below1L': 100000,
-        '1to2.5L': 250000,
-        '2.5to6L': 600000,
-        '6to8L': 800000,
-        'above8L': 99999999,
-    };
-    const incomeInt = incomeMap[val('elig-income')] ?? 0;
+    // Exact annual family income in whole rupees (no bracket proxy)
+    const incomeRaw = val('elig-income').trim();
+    // Application-level whole-rupee input validation limit (NOT an official MahaDBT eligibility threshold).
+    const MAX_ANNUAL_INCOME = 100000000;
+    if (!/^\d+$/.test(incomeRaw)) {
+        const btn = document.getElementById('elig-submit-btn');
+        if (btn) { btn.style.animation = 'none'; btn.offsetHeight; btn.style.animation = 'shake .4s ease'; }
+        document.getElementById('elig-income')?.focus();
+        showEligToast('Enter a valid non-negative annual income in whole rupees (no decimals or commas).');
+        return;
+    }
+    const incomeInt = Number(incomeRaw);
+    if (!Number.isSafeInteger(incomeInt) || incomeInt < 0 || incomeInt > MAX_ANNUAL_INCOME) {
+        const btn = document.getElementById('elig-submit-btn');
+        if (btn) { btn.style.animation = 'none'; btn.offsetHeight; btn.style.animation = 'shake .4s ease'; }
+        document.getElementById('elig-income')?.focus();
+        showEligToast('Form input limit: enter an annual income between ₹0 and ₹10,00,00,000 (not a scholarship threshold).');
+        return;
+    }
+
+    // Optional SSC status for official SSC-conditioned income slabs
+    const sscStatusRaw = val('elig-ssc-status').trim();
+    const sscStatus = (sscStatusRaw === 'Pass' || sscStatusRaw === 'Fail') ? sscStatusRaw : null;
 
     // Percentage — exact number input, null if blank
     const percentRaw = val('elig-percent').trim();
@@ -78,6 +92,7 @@ async function runEligibilityCheck(e) {
         religion:              val('elig-religion'),
         gender:                val('elig-gender'),
         income:                incomeInt,
+        ssc_status:            sscStatus,
         employment_status:     val('elig-employment'),
         course:                val('elig-course'),
         admission_type:        val('elig-admission'),
@@ -131,7 +146,16 @@ function renderResults(data) {
 
     // Update count heading
     if (countEl) {
-        countEl.innerHTML = `<span>${schemes.length}</span> scholarship${schemes.length !== 1 ? 's' : ''} match your profile`;
+        const hasUnverified = schemes.some(s => s && s.match_status === 'needs_official_verification');
+        const hasMissingInfo = schemes.some(s => s && s.match_status === 'needs_student_information');
+        const noun = `scholarship${schemes.length !== 1 ? 's' : ''}`;
+        if (hasUnverified) {
+            countEl.innerHTML = `<span>${schemes.length}</span> ${noun} match checked rules — official verification required`;
+        } else if (hasMissingInfo) {
+            countEl.innerHTML = `<span>${schemes.length}</span> ${noun} need additional student information`;
+        } else {
+            countEl.innerHTML = `<span>${schemes.length}</span> ${noun} match checked rules`;
+        }
     }
 
     // Clear existing static cards
@@ -199,19 +223,83 @@ function renderError(msg) {
     showResultsPanel();
 }
 
-// ── SECTION A — Badge based on selection_type ─────────────────────────────────
+// ── SECTION A — Badge based on match_status (with selection_type note) ────────
 
-function buildBadge(selectionType) {
+function buildBadge(selectionType, matchStatus, matchStatusLabel) {
+    const selectionNote = selectionType === 'merit_based'
+        ? ' · merit/ranking selection'
+        : selectionType === 'cap_dependent'
+            ? ' · CAP seat dependent'
+            : '';
+
+    if (matchStatus === 'needs_official_verification') {
+        const label = matchStatusLabel || 'Needs official verification';
+        return `<span class="result-badge badge-near-miss" style="background:rgba(217,119,6,.12); color:#b45309; border-color:rgba(217,119,6,.35);">⚠️ ${escHtml(label + selectionNote)}</span>`;
+    }
+    if (matchStatus === 'needs_student_information') {
+        const label = matchStatusLabel || 'Needs student information';
+        return `<span class="result-badge badge-near-miss" style="background:rgba(59,130,246,.12); color:#1d4ed8; border-color:rgba(59,130,246,.3);">ℹ️ ${escHtml(label + selectionNote)}</span>`;
+    }
+    if (matchStatus === 'fails_verified_rule') {
+        const label = matchStatusLabel || 'Fails a verified rule';
+        return `<span class="result-badge badge-near-miss" style="background:rgba(220,38,38,.1); color:#b91c1c; border-color:rgba(220,38,38,.3);">❌ ${escHtml(label)}</span>`;
+    }
+    if (matchStatus === 'passes_verified_rules') {
+        const label = matchStatusLabel || 'Passes verified rules';
+        return `<span class="result-badge badge-eligible">✅ ${escHtml(label + selectionNote)}</span>`;
+    }
+
     switch (selectionType) {
-        case 'standard':
-            return `<span class="result-badge badge-eligible">✅ You are eligible</span>`;
         case 'merit_based':
             return `<span class="result-badge badge-near-miss" style="background:rgba(139,92,246,.15); color:#a78bfa; border-color:rgba(139,92,246,.3);">⭐ You may be eligible — selection based on merit/ranking</span>`;
         case 'cap_dependent':
             return `<span class="result-badge badge-near-miss" style="background:rgba(59,130,246,.12); color:#60a5fa; border-color:rgba(59,130,246,.3);">🔵 You may qualify — subject to CAP seat availability</span>`;
         default:
-            return `<span class="result-badge badge-eligible">✅ You are eligible</span>`;
+            return `<span class="result-badge badge-near-miss" style="background:rgba(217,119,6,.12); color:#b45309; border-color:rgba(217,119,6,.35);">⚠️ Needs official verification</span>`;
     }
+}
+
+function formatUnverifiedCondition(key) {
+    const labels = {
+        additional_conditions: 'Additional official conditions',
+        minimum_education: 'Minimum education requirement',
+        special_condition: 'Special eligibility condition',
+        special_categories: 'Special category requirement',
+        course_streams: 'Eligible course stream',
+        eligible_streams: 'Eligible stream',
+        eligible_classes: 'Eligible class',
+        class_levels: 'Class level',
+        allowed_courses: 'Allowed course list',
+        specific_courses: 'Specific course requirement',
+        previous_exam: 'Previous qualifying exam',
+        min_percentage_by_stream: 'Stream-specific minimum percentage',
+        percentage_rules: 'Percentage rules',
+        family_constraints: 'Family / child limit',
+        renewal_conditions: 'Renewal conditions',
+        selection_criteria: 'Selection / merit criteria',
+        income_definition: 'Official income definition',
+        income_criteria: 'Income threshold (needs official verification)',
+        income_slabs: 'Income slab rules (needs official verification)',
+        income_upper_cap_and_ssc_branch: 'Upper income cap and SSC branch (needs official verification)',
+        non_professional_income_branch: 'Conditional non-professional income branch (needs official verification)',
+        nationality: 'Nationality requirement',
+    };
+    const cleaned = String(key || '').trim();
+    if (labels[cleaned]) return labels[cleaned];
+    return cleaned
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, l => l.toUpperCase());
+}
+
+function buildUnverifiedConditions(conditions) {
+    if (!Array.isArray(conditions) || conditions.length === 0) return '';
+    const items = conditions
+        .map(c => `<li style="font-size:12.5px; margin-bottom:2px; color:#78350f;">${escHtml(formatUnverifiedCondition(c))}</li>`)
+        .join('');
+    return `<div class="unverified-conditions-block" style="margin:10px 0; padding:10px 12px; background:rgba(217,119,6,.08); border:1.5px solid rgba(217,119,6,.3); border-left:4px solid #d97706; border-radius:8px;">
+        <div style="font-size:11.5px; font-weight:700; color:#92400e; text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px;">⚠️ Needs Official Verification (not checked automatically)</div>
+        <ul style="margin:0; padding-left:18px;">${items}</ul>
+    </div>`;
 }
 
 // ── SECTION C — Benefits summary ──────────────────────────────────────────────
@@ -402,24 +490,38 @@ function buildSchemeCard(scheme, schemeMap) {
 
     const {
         scheme_id, name, department, category_label, selection_type,
+        match_status, match_status_label, unverified_conditions,
         benefits, seat_quota, additional_conditions,
         dependent_on, documents_required, official_link,
     } = scheme;
 
-    const cardClass = selection_type === 'standard' ? 'eligible'
-        : selection_type === 'merit_based' ? 'eligible'
-            : 'near-miss';
-
-    const accentColor = selection_type === 'merit_based' ? '#a78bfa'
-        : selection_type === 'cap_dependent' ? '#60a5fa'
-            : '#22c55e';
+    let cardClass = 'near-miss';
+    let accentColor = '#d97706';
+    if (match_status === 'needs_student_information') {
+        cardClass = 'near-miss';
+        accentColor = '#3b82f6';
+    } else if (match_status === 'fails_verified_rule') {
+        cardClass = 'near-miss';
+        accentColor = '#dc2626';
+    } else if (match_status === 'passes_verified_rules') {
+        cardClass = selection_type === 'cap_dependent' ? 'near-miss' : 'eligible';
+        accentColor = selection_type === 'merit_based' ? '#a78bfa'
+            : selection_type === 'cap_dependent' ? '#60a5fa'
+                : '#22c55e';
+    } else if (match_status === 'needs_official_verification') {
+        cardClass = 'near-miss';
+        accentColor = '#d97706';
+    } else {
+        cardClass = 'near-miss';
+        accentColor = '#d97706';
+    }
 
     return `
     <article class="result-card ${cardClass}" id="result-card-${scheme_id}" style="margin-bottom:20px; padding:24px 28px; background:#ffffff; border-radius:14px; border:1.5px solid #e8e0d5; border-left:4px solid ${accentColor}; box-shadow:0 2px 12px rgba(180,140,100,.10),0 1px 3px rgba(0,0,0,.06);">
 
         <!-- SECTION A: Badge -->
         <div class="result-card-top" style="margin-bottom:6px;">
-            <div>${buildBadge(selection_type)}</div>
+            <div>${buildBadge(selection_type, match_status, match_status_label)}</div>
             ${category_label ? `<span class="result-benefit-pill">${escHtml(category_label)}</span>` : ''}
         </div>
 
@@ -435,7 +537,10 @@ function buildSchemeCard(scheme, schemeMap) {
         <!-- SECTION D: Seat quota -->
         ${buildSeatQuota(seat_quota)}
 
-        <!-- SECTION E: Additional conditions -->
+        <!-- SECTION E: Unverified conditions -->
+        ${buildUnverifiedConditions(unverified_conditions)}
+
+        <!-- SECTION F: Additional conditions -->
         ${buildAdditionalConditions(additional_conditions)}
 
         <!-- SECTION F: Dependent notice -->

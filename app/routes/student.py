@@ -12,7 +12,13 @@ from flask import Blueprint
 from flask import session
 from flask import redirect
 from flask import url_for
-from app.utils import check_eligibility
+from app.utils import (
+    MATCH_STATUS_LABELS,
+    MAX_ANNUAL_INCOME,
+    evaluate_eligibility_statuses,
+)
+import math
+import re
 
 
 student_bp=Blueprint('student', __name__, url_prefix="/student")
@@ -205,12 +211,68 @@ def post_reply():
         return jsonify({"success": False, "message": "Server error"})
 
 
+def _parse_exact_income(raw_value):
+    """Parse exact annual family income in whole rupees.
+
+    Returns (income_int_or_none, error_message_or_none).
+    Missing/blank returns (None, None) so the matcher reports needs_student_information.
+    """
+    if raw_value is None:
+        return None, None
+    if isinstance(raw_value, bool):
+        return None, "Annual family income must be a valid whole-rupee number."
+    if isinstance(raw_value, str):
+        stripped = raw_value.strip()
+        if not stripped:
+            return None, None
+        if not re.fullmatch(r'\d+', stripped):
+            return None, "Annual family income must be a non-negative whole-rupee amount."
+        value = int(stripped)
+    elif isinstance(raw_value, int):
+        value = raw_value
+    elif isinstance(raw_value, float):
+        if not math.isfinite(raw_value) or not raw_value.is_integer():
+            return None, "Annual family income must be a whole-rupee amount."
+        value = int(raw_value)
+    else:
+        return None, "Annual family income must be a valid whole-rupee number."
+
+    if value < 0 or value > MAX_ANNUAL_INCOME:
+        return None, (
+            f"Annual family income must be between 0 and {MAX_ANNUAL_INCOME} "
+            "(form validation limit, not a scholarship eligibility threshold)."
+        )
+    return value, None
+
+
+def _parse_ssc_status(raw_value):
+    if raw_value is None:
+        return None, None
+    if not isinstance(raw_value, str):
+        return None, "SSC status must be Pass or Fail."
+    cleaned = raw_value.strip().casefold()
+    if not cleaned:
+        return None, None
+    if cleaned == "pass":
+        return "Pass", None
+    if cleaned == "fail":
+        return "Fail", None
+    return None, "SSC status must be Pass or Fail."
+
+
 @student_bp.route('/check_eligibility', methods=['POST'])
 def check_eligibility_route():
     if session.get('role') != 'student':
         return jsonify({"success": False, "message": "Unauthorized"}), 403
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
+    income_value, income_error = _parse_exact_income(data.get("income"))
+    if income_error:
+        return jsonify({"success": False, "message": income_error}), 400
+
+    ssc_status, ssc_error = _parse_ssc_status(data.get("ssc_status"))
+    if ssc_error:
+        return jsonify({"success": False, "message": ssc_error}), 400
 
     # Course code → (course_level, course_type) mapping
     COURSE_MAP = {
@@ -275,7 +337,8 @@ def check_eligibility_route():
         "domicile":              data.get("domicile"),
         "caste":                 data.get("caste"),
         "religion":              data.get("religion"),
-        "income":                data.get("income"),
+        "income":                income_value,
+        "ssc_status":            ssc_status,
         "course_level":          course_level,
         "course_type":           course_type,
         "admission_type":        data.get("admission_type"),
@@ -299,9 +362,22 @@ def check_eligibility_route():
     except (FileNotFoundError, json.JSONDecodeError) as e:
         return jsonify({"success": False, "message": "Could not load scholarship data."}), 500
 
-    eligible_schemes = check_eligibility(inputs, schemes)
+    match_results = evaluate_eligibility_statuses(inputs, schemes)
+    match_status_summary = {status: 0 for status in MATCH_STATUS_LABELS}
+    for result in match_results:
+        match_status_summary[result["match_status"]] += 1
 
-    return jsonify({"success": True, "eligible_schemes": eligible_schemes})
+    eligible_schemes = [
+        item for item in match_results
+        if not item["failed_verified_rules"] and not item["missing_student_info"]
+    ]
+
+    return jsonify({
+        "success": True,
+        "eligible_schemes": eligible_schemes,
+        "match_results": match_results,
+        "match_status_summary": match_status_summary,
+    })
 
 
 @student_bp.route("/get_story/<process>/<method>")

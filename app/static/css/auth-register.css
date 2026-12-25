@@ -177,6 +177,15 @@ body {
 /* ── strength-wrap hidden by default (JS toggles) ── */
 .strength-wrap { display: none; }
 
+/* ── Phone input wrapper error state ── */
+.phone-input-wrap:has(input.error) {
+  border-color: var(--red-error) !important;
+  box-shadow: 0 0 0 3px rgba(220,38,38,.1);
+}
+.phone-input-wrap input.error {
+  box-shadow: none;
+}
+
 /* ── Footer note ── */
 .page-footer {
   margin-top: 20px; text-align: center;
