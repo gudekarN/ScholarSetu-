@@ -181,6 +181,15 @@ def _extract_user_canonical_courses(inputs):
     return ()
 
 
+_ENTRANCE_ADMISSION_TYPES = {"CET", "NEET", "Merit"}
+
+
+def _parse_bool_flag(value):
+    if isinstance(value, bool):
+        return value
+    return None
+
+
 def _is_missing(value):
     if value is None:
         return True
@@ -337,22 +346,52 @@ def _evaluate_scheme(inputs, scholarship):
                     _add_unique(failed_verified_rules, stream_key)
 
     # 7 — Applicant Type ("Student" acts as wildcard — matches any applicant type)
+    # Dependent status (is_dependent) is evaluated separately from Day Scholar / Hosteller residency.
     atypes = elig.get("applicant_types")
     if atypes and "Student" not in atypes and "applicant_types" not in unverified_keys:
-        user_atype = inputs.get("applicant_type")
-        if _is_missing(user_atype):
-            missing_student_info.append("applicant_type")
-        elif user_atype not in atypes:
-            failed_verified_rules.append("applicant_types")
+        non_dependent_types = [t for t in atypes if t != "Dependent"]
+        has_dependent = "Dependent" in atypes
+        if has_dependent and not non_dependent_types:
+            user_dep = _parse_bool_flag(inputs.get("is_dependent"))
+            if user_dep is None:
+                _add_unique(missing_student_info, "is_dependent")
+            elif not user_dep:
+                _add_unique(failed_verified_rules, "applicant_types")
+        else:
+            user_atype = inputs.get("applicant_type")
+            user_dep = _parse_bool_flag(inputs.get("is_dependent")) if has_dependent else None
+            residency_match = (not _is_missing(user_atype)) and (user_atype in non_dependent_types)
+            dependent_match = has_dependent and (user_dep is True)
+            if residency_match or dependent_match:
+                pass
+            elif _is_missing(user_atype) or (has_dependent and user_dep is None):
+                if _is_missing(user_atype):
+                    _add_unique(missing_student_info, "applicant_type")
+                if has_dependent and user_dep is None:
+                    _add_unique(missing_student_info, "is_dependent")
+            else:
+                _add_unique(failed_verified_rules, "applicant_types")
 
-    # 8 — Admission Type (CAP treated as subset of Regular)
+    # 8 — Admission Type (CAP treated as subset of Regular;
+    # entrance/merit bases CET/NEET/Merit are evaluated independently from Regular/CAP.)
     adm = elig.get("admission_types")
     if adm and "admission_types" not in unverified_keys:
-        user_adm = inputs.get("admission_type")
-        if _is_missing(user_adm):
-            missing_student_info.append("admission_type")
-        elif not (user_adm in adm or ("Regular" in adm and user_adm == "CAP")):
-            failed_verified_rules.append("admission_types")
+        entrance_req = [a for a in adm if a in _ENTRANCE_ADMISSION_TYPES]
+        process_req = [a for a in adm if a not in _ENTRANCE_ADMISSION_TYPES]
+
+        if process_req:
+            user_adm = inputs.get("admission_type")
+            if _is_missing(user_adm):
+                _add_unique(missing_student_info, "admission_type")
+            elif not (user_adm in process_req or ("Regular" in process_req and user_adm == "CAP")):
+                _add_unique(failed_verified_rules, "admission_types")
+
+        if entrance_req:
+            user_exam = inputs.get("admission_exam_type")
+            if _is_missing(user_exam):
+                _add_unique(missing_student_info, "admission_exam_type")
+            elif _normalize_token(user_exam) not in {_normalize_token(a) for a in entrance_req}:
+                _add_unique(failed_verified_rules, "admission_types")
 
     # 9 — Income (explicit comparison operators; no blanket ₹8L slab ceiling)
     matched_income_slab = None

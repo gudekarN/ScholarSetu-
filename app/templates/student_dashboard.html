@@ -629,6 +629,17 @@
                                 </select>
                             </div>
 
+                            <div class="elig-field" id="elig-admission-exam-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-admission-exam">Entrance / Merit Admission Basis <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <select class="elig-select" id="elig-admission-exam" name="admission_exam_type">
+                                    <option value="">— Not specified —</option>
+                                    <option value="CET">CET</option>
+                                    <option value="NEET">NEET</option>
+                                    <option value="Merit">Merit</option>
+                                    <option value="Other">Other / Not applicable</option>
+                                </select>
+                            </div>
+
                             <div class="elig-field" id="elig-class-wrap" style="display:none;">
                                 <label class="elig-label" for="elig-class">Current Class</label>
                                 <select class="elig-select" id="elig-class" name="current_class">
@@ -739,6 +750,15 @@
                                     <option value="">— Select —</option>
                                     <option value="DayScholar">Day Scholar</option>
                                     <option value="Hosteller">Hosteller</option>
+                                </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-dependent-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-dependent">Dependent Status <span style="font-weight:400;color:var(--text-muted);">(optional, e.g. Ex-Servicemen dependent)</span></label>
+                                <select class="elig-select" id="elig-dependent" name="is_dependent">
+                                    <option value="">— Not specified —</option>
+                                    <option value="yes">Yes — Dependent</option>
+                                    <option value="no">No</option>
                                 </select>
                             </div>
                         </div>

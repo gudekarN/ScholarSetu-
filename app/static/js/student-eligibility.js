@@ -53,15 +53,28 @@ function getAcademicFieldVisibility(courseCode, explicitStream) {
     };
 }
 
+function getSpecialEligibilityFieldVisibility(courseCode) {
+    const code = String(courseCode || '').trim();
+    const isUG = code.startsWith('UG-');
+    const isPG = code.startsWith('PG-');
+    const isDiploma = code.startsWith('Diploma-');
+    return {
+        isDependent: isUG || isPG || isDiploma,
+        admissionExamType: isUG || isPG,
+    };
+}
+
 function setFieldVisible(wrapId, visible) {
     const el = document.getElementById(wrapId);
     if (el) el.style.display = visible ? '' : 'none';
 }
 
 function updateAcademicFieldVisibility() {
-    const vis = getAcademicFieldVisibility(val('elig-course'), val('elig-stream'));
+    const courseCode = val('elig-course');
+    const vis = getAcademicFieldVisibility(courseCode, val('elig-stream'));
+    const specialVis = getSpecialEligibilityFieldVisibility(courseCode);
     setFieldVisible('elig-class-wrap', vis.currentClass);
-    setFieldVisible('elig-year-wrap', vis.year || !val('elig-course'));
+    setFieldVisible('elig-year-wrap', vis.year || !courseCode);
     setFieldVisible('elig-stream-wrap', vis.stream);
     setFieldVisible('elig-ssc-pct-wrap', vis.sscPct);
     setFieldVisible('elig-hsc-pct-wrap', vis.hscPct);
@@ -70,6 +83,8 @@ function updateAcademicFieldVisibility() {
     setFieldVisible('elig-hsc-physics-wrap', vis.hscPhysics);
     setFieldVisible('elig-grad-stream-wrap', vis.gradStream);
     setFieldVisible('elig-grad-pct-wrap', vis.gradPct);
+    setFieldVisible('elig-dependent-wrap', specialVis.isDependent);
+    setFieldVisible('elig-admission-exam-wrap', specialVis.admissionExamType);
 }
 
 function parseOptionalPercentageInput(id, label) {
@@ -176,6 +191,11 @@ async function runEligibilityCheck(e) {
     const hscStreamVal = vis.hscStream ? (val('elig-hsc-stream').trim() || null) : null;
     const gradStreamVal = vis.gradStream ? (val('elig-grad-stream').trim() || null) : null;
 
+    const specialVis = getSpecialEligibilityFieldVisibility(courseCode);
+    const dependentRaw = specialVis.isDependent ? val('elig-dependent').trim() : '';
+    const isDependentVal = dependentRaw === 'yes' ? true : (dependentRaw === 'no' ? false : null);
+    const admissionExamVal = specialVis.admissionExamType ? (val('elig-admission-exam').trim() || null) : null;
+
     // Percentage — exact number input, null if blank
     const percentRaw = val('elig-percent').trim();
     const percentVal = percentRaw === '' ? null : parseFloat(percentRaw);
@@ -199,6 +219,7 @@ async function runEligibilityCheck(e) {
         employment_status:      val('elig-employment'),
         course:                 courseCode,
         admission_type:         val('elig-admission'),
+        admission_exam_type:    admissionExamVal,
         year:                   Number.isInteger(yearVal) ? yearVal : null,
         current_class:          currentClassVal,
         stream:                 streamVal,
@@ -212,6 +233,7 @@ async function runEligibilityCheck(e) {
         graduation_percentage:  parsedAcademicPcts.graduation_percentage,
         gap_years:              gapInt,
         applicant_type:         val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
+        is_dependent:           isDependentVal,
         disability:             disabilityYes,
         disability_percentage:  disPct,
     };

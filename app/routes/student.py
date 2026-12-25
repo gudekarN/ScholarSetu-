@@ -321,6 +321,30 @@ def _parse_optional_year(raw_value):
     return value, None
 
 
+def _parse_optional_bool(raw_value, field_label):
+    """Parse an optional yes/no boolean flag. Blank/missing returns (None, None)."""
+    if raw_value is None:
+        return None, None
+    if isinstance(raw_value, bool):
+        return raw_value, None
+    if isinstance(raw_value, str):
+        cleaned = raw_value.strip().casefold()
+        if not cleaned:
+            return None, None
+        if cleaned in {"yes", "true"}:
+            return True, None
+        if cleaned in {"no", "false"}:
+            return False, None
+    return None, f"{field_label} must be Yes or No."
+
+
+_ALLOWED_ADMISSION_EXAM_TYPES = {
+    "cet": "CET",
+    "neet": "NEET",
+    "merit": "Merit",
+    "other": "Other",
+}
+
 _ALLOWED_CLASSES = {
     "11th": "11th",
     "11": "11th",
@@ -438,6 +462,21 @@ def check_eligibility_route():
     if grad_stream_error:
         return jsonify({"success": False, "message": grad_stream_error}), 400
 
+    is_dependent, dependent_error = _parse_optional_bool(
+        data.get("is_dependent"), "Dependent status"
+    )
+    if dependent_error:
+        return jsonify({"success": False, "message": dependent_error}), 400
+
+    admission_exam_type, adm_exam_error = _parse_optional_choice(
+        data.get("admission_exam_type"),
+        _ALLOWED_ADMISSION_EXAM_TYPES,
+        "Entrance / merit admission basis",
+        "CET, NEET, Merit, Other",
+    )
+    if adm_exam_error:
+        return jsonify({"success": False, "message": adm_exam_error}), 400
+
     parsed_percentages = {}
     for key, label in (
         ("ssc_percentage", "SSC percentage"),
@@ -480,6 +519,7 @@ def check_eligibility_route():
         "current_class":         current_class,
         "stream":                effective_stream,
         "admission_type":        data.get("admission_type"),
+        "admission_exam_type":   admission_exam_type,
         "year":                  year_value,
         "percentage":            data.get("percentage"),
         "ssc_percentage":        parsed_percentages["ssc_percentage"],
@@ -491,6 +531,7 @@ def check_eligibility_route():
         "graduation_percentage": parsed_percentages["graduation_percentage"],
         "gap_years":             data.get("gap_years"),
         "applicant_type":        data.get("applicant_type"),
+        "is_dependent":          is_dependent,
         "disability":            data.get("disability"),
         "disability_percentage": data.get("disability_percentage", 0),
         "gender":                data.get("gender"),
