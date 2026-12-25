@@ -2921,7 +2921,10 @@
                 "No academic gap more than 2 years"
             ],
             "renewal_conditions": [],
-            "selection_criteria": null
+            "selection_criteria": null,
+            "eligible_directorates": [
+                "DTE"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": true,
@@ -2977,7 +2980,10 @@
         "notes": "",
         "unverified_conditions": [
             "non_professional_income_branch"
-        ]
+        ],
+        "rule_evidence": {
+            "eligible_directorates": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 24,
@@ -3047,7 +3053,11 @@
                 "Student must be bonafide of institute"
             ],
             "renewal_conditions": [],
-            "selection_criteria": null
+            "selection_criteria": null,
+            "eligible_directorates": [
+                "DTE",
+                "DOA"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -3095,7 +3105,10 @@
         ],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "eligible_directorates": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 25,
@@ -3894,7 +3907,10 @@
             "renewal_conditions": [],
             "selection_criteria": {
                 "type": "Merit-Based"
-            }
+            },
+            "eligible_directorates": [
+                "DHE"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -3936,7 +3952,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "eligible_directorates": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 32,
@@ -5064,7 +5083,10 @@
                 "Applicant must attempt every semester or annual exam"
             ],
             "renewal_conditions": [],
-            "selection_criteria": null
+            "selection_criteria": null,
+            "eligible_directorates": [
+                "DHE"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -5111,7 +5133,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "eligible_directorates": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 42,
@@ -5298,7 +5323,10 @@
                 "Must be a bonafide student of recognized institute"
             ],
             "renewal_conditions": [],
-            "selection_criteria": null
+            "selection_criteria": null,
+            "eligible_directorates": [
+                "DTE"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -5344,7 +5372,8 @@
         "updated_at": "2025",
         "notes": "",
         "rule_evidence": {
-            "income_criteria": "needs_official_verification"
+            "income_criteria": "needs_official_verification",
+            "eligible_directorates": "needs_official_verification"
         }
     },
     {
@@ -5434,7 +5463,10 @@
                 "Course must be affiliated with Maharashtra University of Health Sciences or equivalent authority"
             ],
             "renewal_conditions": [],
-            "selection_criteria": null
+            "selection_criteria": null,
+            "eligible_directorates": [
+                "DMER"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -5491,7 +5523,8 @@
         "notes": "",
         "rule_evidence": {
             "course_types": "needs_official_verification",
-            "allowed_courses": "needs_official_verification"
+            "allowed_courses": "needs_official_verification",
+            "eligible_directorates": "needs_official_verification"
         }
     },
     {
@@ -5560,7 +5593,10 @@
                 "Should not be availing any other scholarship or stipend"
             ],
             "renewal_conditions": [],
-            "selection_criteria": null
+            "selection_criteria": null,
+            "eligible_directorates": [
+                "MCAER"
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -5610,7 +5646,8 @@
         "notes": "",
         "rule_evidence": {
             "income_criteria": "needs_official_verification",
-            "course_types": "needs_official_verification"
+            "course_types": "needs_official_verification",
+            "eligible_directorates": "needs_official_verification"
         }
     }
 ]

@@ -687,3 +687,28 @@ The following audit findings are intentionally **not** modified in Phase 0:
 ### Additional GR Observations Recorded (Not Yet Implemented)
 - **Scheme 27 (`PDF/33.pdf`, 7 pp.):** Contains SEBC extension GR (11 Jul 2019) and MBBS/BDS income-cap revision GR (28 Jun 2018, clause 3 refers generally to recognized health-science professional courses).
 - **Scheme 44 (`PDF/35.pdf`, 8 pp., GR `अविवि २०२०/प्र.क्र.५०/का-६`, 04 Oct 2022):** Clause 1(२)(क) covers recognized medical/paramedical degree, diploma, and PG courses under DMER; clause 4(अ) allows non-CET students alongside CET students; clause 4(ब) states a two-child limit; clause 5(ग) requires SSC passed in Maharashtra; clauses 5(ख)/(घ) exclude paid internship/training periods and distance/part-time courses. Scheme 44 `rule_evidence.course_types` and `rule_evidence.allowed_courses` remain `needs_official_verification`.
+
+## 10. Phase 2 Step 2B — Inactive Directorate Metadata Preparation
+
+*Scope note: Added separate `COURSE_DIRECTORATE_MAP` (48 entries) in `app/routes/student.py` without changing `COURSE_MAP`, and added inactive `eligibility.eligible_directorates` + `rule_evidence.eligible_directorates = "needs_official_verification"` to Schemes `23, 24, 31, 41, 43, 44, 45` only. `eligible_directorates` is **NOT** in `_ACTIVE_RULE_KEYS`; matcher behavior is completely unchanged.*
+
+### Scheme Metadata Added (All Inactive via `rule_evidence`)
+
+| Scheme ID | Name | `eligible_directorates` | `rule_evidence.eligible_directorates` | Evidence Basis | Unresolved Evidence / Notes |
+|---:|---|---|---|---|---|
+| **23** | Dr Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojana (DTE) | `["DTE"]` | `needs_official_verification` | Live portal *"implemented by Technical Education"*; `12.pdf` p. 23 cl. 54 budget head `2203` | Base 13 Oct 2016 GR not in `25.pdf` pp. 1–25; DOA gap (no separate DOA scheme record); JSON `admission_types` / stray ₹1L note remain tracked separately |
+| **24** | Rajarshi Chhatrapati Shahu Maharaj Shikshan Shulkh Shishyavrutti Yojna (EBC) | `["DTE", "DOA"]` | `needs_official_verification` | `12.pdf` p. 12 / `24.pdf` p. 13 cl. 4 (DTE + DOA, excl. DMER/Ayush/DHE/MCAER) | Separate DOA portal workflow and `UG-BFA` split need clarification; JSON `admission_types` (`Regular` vs `CAP`) tracked separately |
+| **31** | Eklavya Scholarship | `["DHE"]` | `needs_official_verification` | `16.pdf` pp. 6–7, 11 (Arts/Commerce/Law/Science PG; DBT Appendix अ item 5) | `B.Ed.` exclusion, part-time work contradiction (`<= 50%` of scholarship in GR), and 50% vs 55% renewal tracked separately |
+| **41** | Rajarshi Chhatrapati Shahu Maharaj Shikshan Shulkh Shishyavrutti Scheme | `["DHE"]` | `needs_official_verification` | `12.pdf` pp. 10–12 cl. 2; App. A Sr. 18–250 & App. B Sr. 24–86 (`DHE` rows only) | Live portal HTTP 500; Appendix C non-operational list; `UG-BFA` DHE/DOA split; `Regular` vs `CAP` split |
+| **43** | Scholarship for students of minority communities (DTE) | `["DTE"]` | `needs_official_verification` | `26.pdf` pp. 7–8 cl. 4(ड)/7 (DTE nodal slice of Minority umbrella GR) | `official_link` still points to DMER Scheme 44; `income_criteria <= 8L` confirmed in GR but still skipped pending data step |
+| **44** | Scholarship for students of minority communities (DMER) | `["DMER"]` | `needs_official_verification` | `35.pdf` pp. 7–8 cl. 4(ड)/7 (DMER nodal slice) | Review-only: `course_types`, `allowed_courses`, and `eligible_directorates` all remain `needs_official_verification` |
+| **45** | Scholarship for students of minority communities (MCAER) | `["MCAER"]` | `needs_official_verification` | `88.pdf` pp. 7–8 cl. 4(ड)/7 (MCAER nodal slice) | Review-only: `income_criteria`, `course_types`, and `eligible_directorates` all remain `needs_official_verification` |
+
+*Cross-directorate schemes **1–22**, **30**, **37**, and **39** intentionally have **no** `eligible_directorates` metadata. Scheme **40** is held pending missing governing GR in `13.pdf`.*
+
+### `COURSE_DIRECTORATE_MAP` Evidence Classification Summary (48 Codes)
+- **`confirmed` (23):** `UG-BE-BTech`, `UG-BArch`, `UG-BPharm`, `UG-MBBS`, `UG-BDS`, `UG-BPT`, `UG-BSc-Nursing`, `UG-BSc-Agri`, `UG-LLB`, `UG-BA`, `UG-BCom`, `UG-BSc`*, `UG-BJMC`, `PG-MPharm`, `PG-MCA`, `PG-MBA`*, `PG-LLM`, `PG-MA`, `PG-MCom`, `PG-MSc`*, `Diploma-Engg`, `Diploma-Pharm`, `Diploma-Hotel` (*also flagged `needs_institution_info=True`).
+- **`multi_ambiguous` (6 — multiple possible directorates; NOT proof of match):** `School-11-12` (`School Education`, `Skill Development`), `UG-BFA` (`DHE`, `DOA`), `UG-BEd` (`DHE`, `School Education`), `UG-BAMS`/`UG-BHMS`/`UG-BUMS` (`DMER`, `Ayush`).
+- **`partial_portal_only` (7):** `UG-PB-BSc-Nursing`, `UG-BOTH`, `UG-BPO`, `UG-BASLP`, `UG-BPMT`, `PG-MD-MS`, `PG-MSc-Nursing` (all `DMER`; GR course-level enumeration incomplete).
+- **`unverified` (4 — known course, unknown authority; `needs_exact_course=False`):** `UG-BCA`, `UG-BBA`, `PG-ME-MTech`, `ITI`.
+- **`generic_ambiguous` (8 — generic/combined; `needs_exact_course=True`):** `UG-Other-Prof`, `UG-Other-NonProf`, `PG-Other-Prof`, `PG-Other-NonProf`, `Diploma-Other`, `PhD-Tech`, `PhD-Prof`, `PhD-NonProf`.
