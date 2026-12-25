@@ -30,6 +30,12 @@ _ACTIVE_RULE_KEYS = {
     "gender",
     "course_levels",
     "course_types",
+    "specific_courses",
+    "allowed_courses",
+    "class_levels",
+    "eligible_classes",
+    "eligible_streams",
+    "course_streams",
     "applicant_types",
     "admission_types",
     "income_criteria",
@@ -37,8 +43,24 @@ _ACTIVE_RULE_KEYS = {
     "disability_required",
     "minimum_disability_percentage",
     "employment_required",
+    "previous_exam",
     "min_previous_percentage",
+    "min_percentage_by_stream",
+    "subject_min_percentages",
     "max_gap_years",
+}
+
+_PREVIOUS_EXAM_PERCENT_FIELD = {
+    "ssc": "ssc_percentage",
+    "hsc": "hsc_percentage",
+    "graduation": "graduation_percentage",
+}
+
+_SUBJECT_PERCENT_FIELD = {
+    "mathematics": "hsc_math_percentage",
+    "math": "hsc_math_percentage",
+    "maths": "hsc_math_percentage",
+    "physics": "hsc_physics_percentage",
 }
 
 _UNVERIFIED_STATUS_VALUES = {"unverified", "needs_official_verification"}
@@ -105,6 +127,58 @@ def _slab_matches_income(slab, income_value):
         if not _compare_income(income_value, slab["max"], slab.get("max_op"), "lte"):
             return False
     return True
+
+
+def _is_valid_percentage(value):
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        import math
+        return math.isfinite(value) and 0 <= value <= 100
+    return False
+
+
+def _compare_numeric(actual, bound, op, default_op):
+    operator_key = str(op or default_op).strip().lower()
+    comparator = _COMPARISON_OPS.get(operator_key)
+    if comparator is None:
+        raise ValueError(f"Unsupported comparison operator: {op!r}")
+    return comparator(actual, bound)
+
+
+def _normalize_token(value):
+    if _is_missing(value):
+        return ""
+    text = str(value).strip().casefold().replace(".", "")
+    return " ".join(text.split())
+
+
+def _add_unique(items, value):
+    if value not in items:
+        items.append(value)
+
+
+def _extract_user_course_types(inputs):
+    raw_types = inputs.get("course_types")
+    if isinstance(raw_types, (list, tuple, set)):
+        cleaned = tuple(
+            str(item).strip() for item in raw_types if not _is_missing(item)
+        )
+        if cleaned:
+            return cleaned
+    scalar_type = inputs.get("course_type")
+    if not _is_missing(scalar_type):
+        return (str(scalar_type).strip(),)
+    return ()
+
+
+def _extract_user_canonical_courses(inputs):
+    raw_courses = inputs.get("canonical_courses")
+    if isinstance(raw_courses, (list, tuple, set)):
+        return tuple(
+            token for item in raw_courses if (token := _normalize_token(item))
+        )
+    return ()
 
 
 def _is_missing(value):
@@ -201,14 +275,66 @@ def _evaluate_scheme(inputs, scholarship):
         elif user_level not in levels:
             failed_verified_rules.append("course_levels")
 
-    # 6 — Course Type
+    # 6a — Exact course lists (no substring matching; generic selections require course_code)
+    has_active_exact_course_rule = False
+    user_canonical_courses = _extract_user_canonical_courses(inputs)
+    for course_list_key in ("specific_courses", "allowed_courses"):
+        allowed_list = elig.get(course_list_key)
+        if allowed_list and course_list_key not in unverified_keys:
+            has_active_exact_course_rule = True
+            allowed_tokens = {
+                _normalize_token(item) for item in allowed_list if _normalize_token(item)
+            }
+            if not user_canonical_courses:
+                _add_unique(missing_student_info, "course_code")
+            elif allowed_tokens.isdisjoint(user_canonical_courses):
+                _add_unique(failed_verified_rules, course_list_key)
+
+    exact_course_ambiguous = has_active_exact_course_rule and not user_canonical_courses
+
+    # 6b — Course Type (multi-type aware; "Any" wildcard applies ONLY to course_types)
     ctypes = elig.get("course_types")
     if ctypes and "course_types" not in unverified_keys:
-        user_ctype = inputs.get("course_type")
-        if _is_missing(user_ctype):
-            missing_student_info.append("course_type")
-        elif user_ctype not in ctypes:
-            failed_verified_rules.append("course_types")
+        normalized_allowed_types = {_normalize_token(ct) for ct in ctypes if _normalize_token(ct)}
+        if "any" not in normalized_allowed_types:
+            user_ctypes = _extract_user_course_types(inputs)
+            if not user_ctypes:
+                _add_unique(missing_student_info, "course_type")
+            else:
+                normalized_user_types = {_normalize_token(ct) for ct in user_ctypes}
+                if (
+                    normalized_user_types.isdisjoint(normalized_allowed_types)
+                    and not exact_course_ambiguous
+                ):
+                    _add_unique(failed_verified_rules, "course_types")
+
+    # 6c — School class restrictions
+    for class_key in ("class_levels", "eligible_classes"):
+        req_classes = elig.get(class_key)
+        if req_classes and class_key not in unverified_keys:
+            user_class = inputs.get("current_class")
+            if _is_missing(user_class):
+                _add_unique(missing_student_info, "current_class")
+            else:
+                allowed_classes = {
+                    _normalize_token(item) for item in req_classes if _normalize_token(item)
+                }
+                if _normalize_token(user_class) not in allowed_classes:
+                    _add_unique(failed_verified_rules, class_key)
+
+    # 6d — Stream restrictions
+    for stream_key in ("eligible_streams", "course_streams"):
+        req_streams = elig.get(stream_key)
+        if req_streams and stream_key not in unverified_keys:
+            user_stream = inputs.get("stream")
+            if _is_missing(user_stream):
+                _add_unique(missing_student_info, "stream")
+            else:
+                allowed_streams = {
+                    _normalize_token(item) for item in req_streams if _normalize_token(item)
+                }
+                if _normalize_token(user_stream) not in allowed_streams:
+                    _add_unique(failed_verified_rules, stream_key)
 
     # 7 — Applicant Type ("Student" acts as wildcard — matches any applicant type)
     atypes = elig.get("applicant_types")
@@ -314,14 +440,74 @@ def _evaluate_scheme(inputs, scholarship):
         elif user_emp != "Unemployed":
             failed_verified_rules.append("employment_required")
 
-    # 12 — Percentage
+    # 12 — Percentage (exam-specific when previous_exam is declared; legacy fallback otherwise)
     min_pct = elig.get("min_previous_percentage")
     if min_pct is not None and min_pct > 0 and "min_previous_percentage" not in unverified_keys:
-        user_pct = inputs.get("percentage")
-        if _is_missing(user_pct):
-            missing_student_info.append("percentage")
-        elif user_pct < min_pct:
-            failed_verified_rules.append("min_previous_percentage")
+        prev_exam = elig.get("previous_exam")
+        if not _is_missing(prev_exam) and "previous_exam" not in unverified_keys:
+            exam_field = _PREVIOUS_EXAM_PERCENT_FIELD.get(_normalize_token(prev_exam))
+            if exam_field is None:
+                _add_unique(unverified_conditions, "previous_exam")
+                scheme_needs_verification = True
+            else:
+                user_pct = inputs.get(exam_field)
+                if _is_missing(user_pct) or not _is_valid_percentage(user_pct):
+                    _add_unique(missing_student_info, exam_field)
+                elif not _compare_numeric(
+                    user_pct, min_pct, elig.get("min_previous_percentage_op"), "gte"
+                ):
+                    _add_unique(failed_verified_rules, "min_previous_percentage")
+        elif _is_missing(prev_exam):
+            user_pct = inputs.get("percentage")
+            if _is_missing(user_pct):
+                _add_unique(missing_student_info, "percentage")
+            elif user_pct < min_pct:
+                _add_unique(failed_verified_rules, "min_previous_percentage")
+
+    # 12b — Stream-specific percentage thresholds (e.g., Scheme 31 Eklavya)
+    stream_thresholds = elig.get("min_percentage_by_stream")
+    if (
+        isinstance(stream_thresholds, dict)
+        and stream_thresholds
+        and "min_percentage_by_stream" not in unverified_keys
+    ):
+        grad_stream = inputs.get("graduation_stream")
+        grad_pct = inputs.get("graduation_percentage")
+        if _is_missing(grad_stream):
+            _add_unique(missing_student_info, "graduation_stream")
+        if _is_missing(grad_pct) or not _is_valid_percentage(grad_pct):
+            _add_unique(missing_student_info, "graduation_percentage")
+        if not _is_missing(grad_stream) and not _is_missing(grad_pct) and _is_valid_percentage(grad_pct):
+            normalized_thresholds = {
+                _normalize_token(k): v for k, v in stream_thresholds.items()
+            }
+            threshold = normalized_thresholds.get(_normalize_token(grad_stream))
+            if threshold is None or grad_pct < threshold:
+                _add_unique(failed_verified_rules, "min_percentage_by_stream")
+
+    # 12c — Subject-specific minimum percentages (e.g., Scheme 33 Mathematics/Physics > 60%)
+    subject_rules = elig.get("subject_min_percentages")
+    if subject_rules and "subject_min_percentages" not in unverified_keys:
+        for rule in subject_rules:
+            if not isinstance(rule, dict):
+                _add_unique(unverified_conditions, "subject_min_percentages")
+                scheme_needs_verification = True
+                continue
+            subject_key = _normalize_token(rule.get("subject"))
+            field_name = _SUBJECT_PERCENT_FIELD.get(subject_key)
+            if field_name is None:
+                _add_unique(unverified_conditions, "subject_min_percentages")
+                scheme_needs_verification = True
+                continue
+            actual = inputs.get(field_name)
+            if _is_missing(actual) or not _is_valid_percentage(actual):
+                _add_unique(missing_student_info, field_name)
+                continue
+            bound = rule.get("min")
+            if bound is not None and not _compare_numeric(
+                actual, bound, rule.get("op"), "gte"
+            ):
+                _add_unique(failed_verified_rules, "subject_min_percentages")
 
     # 13 — Gap Years
     max_gap = elig.get("max_gap_years")
