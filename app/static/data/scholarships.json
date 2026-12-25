@@ -4159,7 +4159,11 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "subject_min_percentages": "needs_official_verification",
+            "hsc_stream": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 34,

@@ -20,10 +20,79 @@ function val(id) {
     return el ? el.value : '';
 }
 
+const DERIVED_STREAM_COURSES = new Set([
+    'UG-LLB', 'UG-BEd', 'UG-BA', 'UG-BCom', 'UG-BSc',
+    'PG-LLM', 'PG-MA', 'PG-MCom', 'PG-MSc',
+]);
+
+const PG_GRADUATION_RULE_COURSES = new Set([
+    'PG-MD-MS', 'PG-LLM', 'PG-Other-Prof',
+    'PG-MA', 'PG-MCom', 'PG-MSc', 'PG-Other-NonProf',
+]);
+
+function getAcademicFieldVisibility(courseCode, explicitStream) {
+    const code = String(courseCode || '').trim();
+    const isSchool = code === 'School-11-12';
+    const isUG = code.startsWith('UG-');
+    const isPG = code.startsWith('PG-');
+    const showStream = (isUG || isPG) && !DERIVED_STREAM_COURSES.has(code);
+    const showHscScienceSubjects = code === 'UG-BSc' || (code === 'UG-Other-NonProf' && explicitStream === 'Science');
+    const showGraduation = PG_GRADUATION_RULE_COURSES.has(code);
+
+    return {
+        currentClass: isSchool,
+        year: Boolean(code) && !isSchool,
+        stream: showStream,
+        sscPct: isSchool || isUG,
+        hscPct: isUG,
+        hscStream: showHscScienceSubjects,
+        hscMath: showHscScienceSubjects,
+        hscPhysics: showHscScienceSubjects,
+        gradStream: showGraduation,
+        gradPct: showGraduation,
+    };
+}
+
+function setFieldVisible(wrapId, visible) {
+    const el = document.getElementById(wrapId);
+    if (el) el.style.display = visible ? '' : 'none';
+}
+
+function updateAcademicFieldVisibility() {
+    const vis = getAcademicFieldVisibility(val('elig-course'), val('elig-stream'));
+    setFieldVisible('elig-class-wrap', vis.currentClass);
+    setFieldVisible('elig-year-wrap', vis.year || !val('elig-course'));
+    setFieldVisible('elig-stream-wrap', vis.stream);
+    setFieldVisible('elig-ssc-pct-wrap', vis.sscPct);
+    setFieldVisible('elig-hsc-pct-wrap', vis.hscPct);
+    setFieldVisible('elig-hsc-stream-wrap', vis.hscStream);
+    setFieldVisible('elig-hsc-math-wrap', vis.hscMath);
+    setFieldVisible('elig-hsc-physics-wrap', vis.hscPhysics);
+    setFieldVisible('elig-grad-stream-wrap', vis.gradStream);
+    setFieldVisible('elig-grad-pct-wrap', vis.gradPct);
+}
+
+function parseOptionalPercentageInput(id, label) {
+    const raw = val(id).trim();
+    if (raw === '') return { value: null, error: null };
+    if (!/^\d+(?:\.\d+)?$/.test(raw)) {
+        return { value: null, error: `${label} must be a valid number between 0 and 100.` };
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+        return { value: null, error: `${label} must be between 0 and 100.` };
+    }
+    return { value: parsed, error: null };
+}
+
 // ── TASK 1 — Collect form fields & POST ───────────────────────────────────────
 
 async function runEligibilityCheck(e) {
     e.preventDefault();
+
+    const courseCode = val('elig-course');
+    const explicitStreamRaw = val('elig-stream').trim();
+    const vis = getAcademicFieldVisibility(courseCode, explicitStreamRaw);
 
     // Full required-field validation
     const required = {
@@ -35,9 +104,11 @@ async function runEligibilityCheck(e) {
         'elig-employment': 'Employment Status',
         'elig-course':     'Course',
         'elig-admission':  'Admission Type',
-        'elig-year':       'Year of Study',
         'elig-applicant':  'Applicant Type',
     };
+    if (!vis.currentClass) {
+        required['elig-year'] = 'Year of Study';
+    }
     const missing = [];
     for (const [id, label] of Object.entries(required)) {
         if (!val(id)) missing.push(label);
@@ -73,6 +144,38 @@ async function runEligibilityCheck(e) {
     const sscStatusRaw = val('elig-ssc-status').trim();
     const sscStatus = (sscStatusRaw === 'Pass' || sscStatusRaw === 'Fail') ? sscStatusRaw : null;
 
+    // Optional academic fields — only validate & send when relevant to selected course
+    const optionalPctFields = [
+        ['ssc_percentage', vis.sscPct, 'elig-ssc-percent', 'SSC percentage'],
+        ['hsc_percentage', vis.hscPct, 'elig-hsc-percent', 'HSC percentage'],
+        ['hsc_math_percentage', vis.hscMath, 'elig-hsc-math', 'HSC Mathematics percentage'],
+        ['hsc_physics_percentage', vis.hscPhysics, 'elig-hsc-physics', 'HSC Physics percentage'],
+        ['graduation_percentage', vis.gradPct, 'elig-grad-percent', 'Graduation percentage'],
+    ];
+    const parsedAcademicPcts = {};
+    for (const [payloadKey, isVisible, inputId, label] of optionalPctFields) {
+        if (!isVisible) {
+            parsedAcademicPcts[payloadKey] = null;
+            continue;
+        }
+        const { value, error } = parseOptionalPercentageInput(inputId, label);
+        if (error) {
+            const btn = document.getElementById('elig-submit-btn');
+            if (btn) { btn.style.animation = 'none'; btn.offsetHeight; btn.style.animation = 'shake .4s ease'; }
+            document.getElementById(inputId)?.focus();
+            showEligToast(error);
+            return;
+        }
+        parsedAcademicPcts[payloadKey] = value;
+    }
+
+    const yearRaw = vis.year ? val('elig-year').trim() : '';
+    const yearVal = yearRaw === '' ? null : parseInt(yearRaw, 10);
+    const currentClassVal = vis.currentClass ? (val('elig-class').trim() || null) : null;
+    const streamVal = vis.stream ? (explicitStreamRaw || null) : null;
+    const hscStreamVal = vis.hscStream ? (val('elig-hsc-stream').trim() || null) : null;
+    const gradStreamVal = vis.gradStream ? (val('elig-grad-stream').trim() || null) : null;
+
     // Percentage — exact number input, null if blank
     const percentRaw = val('elig-percent').trim();
     const percentVal = percentRaw === '' ? null : parseFloat(percentRaw);
@@ -87,21 +190,30 @@ async function runEligibilityCheck(e) {
     const disPct = disabilityYes ? (disPctRaw === '' ? 40 : parseFloat(disPctRaw)) : 0;
 
     const payload = {
-        domicile:              val('elig-domicile') === 'mh' ? 'Maharashtra' : 'Outside Maharashtra',
-        caste:                 val('elig-caste'),
-        religion:              val('elig-religion'),
-        gender:                val('elig-gender'),
-        income:                incomeInt,
-        ssc_status:            sscStatus,
-        employment_status:     val('elig-employment'),
-        course:                val('elig-course'),
-        admission_type:        val('elig-admission'),
-        year:                  parseInt(val('elig-year'), 10) || 1,
-        percentage:            percentVal,
-        gap_years:             gapInt,
-        applicant_type:        val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
-        disability:            disabilityYes,
-        disability_percentage: disPct,
+        domicile:               val('elig-domicile') === 'mh' ? 'Maharashtra' : 'Outside Maharashtra',
+        caste:                  val('elig-caste'),
+        religion:               val('elig-religion'),
+        gender:                 val('elig-gender'),
+        income:                 incomeInt,
+        ssc_status:             sscStatus,
+        employment_status:      val('elig-employment'),
+        course:                 courseCode,
+        admission_type:         val('elig-admission'),
+        year:                   Number.isInteger(yearVal) ? yearVal : null,
+        current_class:          currentClassVal,
+        stream:                 streamVal,
+        percentage:             percentVal,
+        ssc_percentage:         parsedAcademicPcts.ssc_percentage,
+        hsc_percentage:         parsedAcademicPcts.hsc_percentage,
+        hsc_stream:             hscStreamVal,
+        hsc_math_percentage:    parsedAcademicPcts.hsc_math_percentage,
+        hsc_physics_percentage: parsedAcademicPcts.hsc_physics_percentage,
+        graduation_stream:      gradStreamVal,
+        graduation_percentage:  parsedAcademicPcts.graduation_percentage,
+        gap_years:              gapInt,
+        applicant_type:         val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
+        disability:             disabilityYes,
+        disability_percentage:  disPct,
     };
 
     const submitBtn = document.getElementById('elig-submit-btn');
@@ -649,4 +761,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const wrap = document.getElementById('elig-disability-percent-wrap');
         if (wrap) wrap.style.display = (this.value === 'yes') ? '' : 'none';
     });
+
+    const courseSel = document.getElementById('elig-course');
+    if (courseSel) courseSel.addEventListener('change', updateAcademicFieldVisibility);
+
+    const streamSel = document.getElementById('elig-stream');
+    if (streamSel) streamSel.addEventListener('change', updateAcademicFieldVisibility);
+
+    updateAcademicFieldVisibility();
 });

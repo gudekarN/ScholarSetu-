@@ -629,7 +629,29 @@
                                 </select>
                             </div>
 
-                            <div class="elig-field">
+                            <div class="elig-field" id="elig-class-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-class">Current Class</label>
+                                <select class="elig-select" id="elig-class" name="current_class">
+                                    <option value="">— Select —</option>
+                                    <option value="11th">11th Standard</option>
+                                    <option value="12th">12th Standard</option>
+                                </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-stream-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-stream">Stream <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <select class="elig-select" id="elig-stream" name="stream">
+                                    <option value="">— Not specified —</option>
+                                    <option value="Arts">Arts</option>
+                                    <option value="Commerce">Commerce</option>
+                                    <option value="Science">Science</option>
+                                    <option value="Law">Law</option>
+                                    <option value="Education">Education</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-year-wrap">
                                 <label class="elig-label" for="elig-year">Year of Study</label>
                                 <select class="elig-select" id="elig-year" name="year">
                                     <option value="">— Select —</option>
@@ -639,6 +661,60 @@
                                     <option value="4">4th Year</option>
                                     <option value="5">5th Year</option>
                                 </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-ssc-pct-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-ssc-percent">SSC (10th) Percentage <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <input class="elig-select" type="number" id="elig-ssc-percent" name="ssc_percentage"
+                                    min="0" max="100" step="0.01" placeholder="e.g. 82.4">
+                            </div>
+
+                            <div class="elig-field" id="elig-hsc-pct-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-hsc-percent">HSC (12th) Percentage <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <input class="elig-select" type="number" id="elig-hsc-percent" name="hsc_percentage"
+                                    min="0" max="100" step="0.01" placeholder="e.g. 76.0">
+                            </div>
+
+                            <div class="elig-field" id="elig-hsc-stream-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-hsc-stream">HSC (12th) Stream <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <select class="elig-select" id="elig-hsc-stream" name="hsc_stream">
+                                    <option value="">— Not specified —</option>
+                                    <option value="Science">Science</option>
+                                    <option value="Arts">Arts</option>
+                                    <option value="Commerce">Commerce</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-hsc-math-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-hsc-math">HSC Mathematics Percentage <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <input class="elig-select" type="number" id="elig-hsc-math" name="hsc_math_percentage"
+                                    min="0" max="100" step="0.01" placeholder="e.g. 85.0">
+                            </div>
+
+                            <div class="elig-field" id="elig-hsc-physics-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-hsc-physics">HSC Physics Percentage <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <input class="elig-select" type="number" id="elig-hsc-physics" name="hsc_physics_percentage"
+                                    min="0" max="100" step="0.01" placeholder="e.g. 78.5">
+                            </div>
+
+                            <div class="elig-field" id="elig-grad-stream-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-grad-stream">Graduation Stream <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <select class="elig-select" id="elig-grad-stream" name="graduation_stream">
+                                    <option value="">— Not specified —</option>
+                                    <option value="Arts">Arts</option>
+                                    <option value="Commerce">Commerce</option>
+                                    <option value="Science">Science</option>
+                                    <option value="Law">Law</option>
+                                    <option value="Education">Education</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="elig-field" id="elig-grad-pct-wrap" style="display:none;">
+                                <label class="elig-label" for="elig-grad-percent">Graduation Percentage <span style="font-weight:400;color:var(--text-muted);">(optional)</span></label>
+                                <input class="elig-select" type="number" id="elig-grad-percent" name="graduation_percentage"
+                                    min="0" max="100" step="0.01" placeholder="e.g. 68.5">
                             </div>
 
                             <div class="elig-field">
