@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 
 def get_academic_year():
@@ -150,7 +151,8 @@ def _normalize_token(value):
     if _is_missing(value):
         return ""
     text = str(value).strip().casefold().replace(".", "")
-    return " ".join(text.split())
+    text = " ".join(text.split())
+    return re.sub(r"\s*&\s*", "&", text)
 
 
 def _add_unique(items, value):

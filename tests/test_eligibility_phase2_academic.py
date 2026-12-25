@@ -135,9 +135,83 @@ class EligibilityPhase2AcademicTests(unittest.TestCase):
             code for code in re.findall(r'<option[^>]*value="([^"]*)"', match.group(0))
             if code
         ]
-        self.assertEqual(len(html_codes), 42)
+        self.assertEqual(len(html_codes), 48)
         self.assertEqual(len(html_codes), len(set(html_codes)))
         self.assertEqual(set(html_codes), set(COURSE_MAP.keys()))
+
+    def test_verified_medical_course_options_and_nursing_separation(self):
+        expected_new = {
+            "UG-BOTH": ("UG", ("Professional", "Medical"), ("BOTH",), None),
+            "UG-BPO": ("UG", ("Professional", "Medical"), ("BP&O",), None),
+            "UG-BASLP": ("UG", ("Professional", "Medical"), ("BASLP",), None),
+            "PG-MSc-Nursing": ("PG", ("Professional", "Medical"), ("MSc Nursing",), None),
+            "UG-BPMT": ("UG", ("Professional", "Medical"), ("BPMT",), None),
+            "UG-PB-BSc-Nursing": ("UG", ("Professional", "Medical"), ("PB BSc Nursing",), None),
+        }
+        html = HTML_PATH.read_text(encoding="utf-8")
+        match = re.search(r'id="elig-course".*?</select>', html, re.S)
+        html_codes = set(re.findall(r'<option[^>]*value="([^"]*)"', match.group(0)))
+        for code, meta in expected_new.items():
+            with self.subTest(course_code=code):
+                self.assertIn(code, html_codes)
+                self.assertEqual(COURSE_MAP[code], meta)
+
+        # Ophthalmic Assistant and Optometry must NOT be added yet
+        lower_html = match.group(0).lower()
+        self.assertNotIn("ophthalmic", lower_html)
+        self.assertNotIn("opthalmic", lower_html)
+        self.assertNotIn("optometry", lower_html)
+
+        # Schemes 26, 27, 28 match BOTH, BP&O and BASLP
+        for code in ("UG-BOTH", "UG-BPO", "UG-BASLP"):
+            inp = _course_inputs(code, gender="Female", applicant_type="Hosteller", income=100000)
+            for sid in (26, 27, 28):
+                with self.subTest(match_code=code, scheme_id=sid):
+                    res = evaluate_eligibility_statuses(inp, [self.schemes[sid]])[0]
+                    self.assertEqual(res["failed_verified_rules"], [])
+                    self.assertEqual(res["missing_student_info"], [])
+
+        # Schemes 26, 27, 28 do NOT match MSc Nursing, BPMT or PB BSc Nursing
+        for code in ("PG-MSc-Nursing", "UG-BPMT", "UG-PB-BSc-Nursing"):
+            inp = _course_inputs(code, gender="Female", applicant_type="Hosteller", income=100000)
+            for sid in (26, 27, 28):
+                with self.subTest(reject_code=code, scheme_id=sid):
+                    res = evaluate_eligibility_statuses(inp, [self.schemes[sid]])[0]
+                    self.assertEqual(res["match_status"], MATCH_STATUS_FAILS_VERIFIED)
+                    self.assertIn("specific_courses", res["failed_verified_rules"])
+
+        # Scheme 25 stays restricted strictly to MBBS, BDS, MD, MS
+        for code in expected_new:
+            with self.subTest(s25_reject_code=code):
+                res = evaluate_eligibility_statuses(_course_inputs(code), [self.schemes[25]])[0]
+                self.assertEqual(res["match_status"], MATCH_STATUS_FAILS_VERIFIED)
+                self.assertIn("specific_courses", res["failed_verified_rules"])
+
+        # Scheme 44 remains needs_official_verification for all six courses
+        for code in expected_new:
+            with self.subTest(s44_code=code):
+                res = evaluate_eligibility_statuses(
+                    _course_inputs(code, religion="Muslim", admission_exam_type="NEET"),
+                    [self.schemes[44]],
+                )[0]
+                self.assertEqual(res["match_status"], MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION)
+                self.assertEqual(res["failed_verified_rules"], [])
+                self.assertIn("course_types", res["unverified_conditions"])
+                self.assertIn("allowed_courses", res["unverified_conditions"])
+
+        # BP & O and BP&O normalize consistently without breaking exact matching
+        spaced_bpo_scheme = _synthetic_scheme({"specific_courses": ["BP & O"]})
+        self.assertEqual(
+            evaluate_eligibility_statuses(_course_inputs("UG-BPO"), [spaced_bpo_scheme])[0]["match_status"],
+            MATCH_STATUS_PASSES_VERIFIED,
+        )
+        # Nursing courses remain strictly separate
+        bsc_nursing_only = _synthetic_scheme({"specific_courses": ["BSc Nursing"]})
+        for other_nursing in ("UG-PB-BSc-Nursing", "PG-MSc-Nursing"):
+            self.assertEqual(
+                evaluate_eligibility_statuses(_course_inputs(other_nursing), [bsc_nursing_only])[0]["match_status"],
+                MATCH_STATUS_FAILS_VERIFIED,
+            )
 
     def test_exact_course_matching_and_no_substring_matching(self):
         # Normalized "B.Sc Nursing" == "BSc Nursing" on Schemes 26–28
@@ -1076,6 +1150,15 @@ assert.deepStrictEqual(plain(sandbox.getSpecialEligibilityFieldVisibility('UG-MB
   isDependent: true, admissionExamType: true,
 });
 assert.deepStrictEqual(plain(sandbox.getSpecialEligibilityFieldVisibility('PG-MD-MS')), {
+  isDependent: true, admissionExamType: true,
+});
+assert.deepStrictEqual(plain(sandbox.getAcademicFieldVisibility('PG-MSc-Nursing', '')), {
+  currentClass: false, year: true, stream: true,
+  sscPct: false, hscPct: false,
+  hscStream: false, hscMath: false, hscPhysics: false,
+  gradStream: true, gradPct: true,
+});
+assert.deepStrictEqual(plain(sandbox.getSpecialEligibilityFieldVisibility('PG-MSc-Nursing')), {
   isDependent: true, admissionExamType: true,
 });
 assert.deepStrictEqual(plain(sandbox.getSpecialEligibilityFieldVisibility('Diploma-Engg')), {

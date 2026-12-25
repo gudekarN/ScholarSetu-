@@ -26,7 +26,7 @@ const DERIVED_STREAM_COURSES = new Set([
 ]);
 
 const PG_GRADUATION_RULE_COURSES = new Set([
-    'PG-MD-MS', 'PG-LLM', 'PG-Other-Prof',
+    'PG-MD-MS', 'PG-MSc-Nursing', 'PG-LLM', 'PG-Other-Prof',
     'PG-MA', 'PG-MCom', 'PG-MSc', 'PG-Other-NonProf',
 ]);
 

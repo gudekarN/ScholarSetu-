@@ -380,6 +380,11 @@ COURSE_MAP = {
     'UG-BUMS':          ('UG', ('Professional', 'Medical'), ('BUMS',), None),
     'UG-BPT':           ('UG', ('Professional', 'Medical'), ('BPTH',), None),
     'UG-BSc-Nursing':   ('UG', ('Professional', 'Medical'), ('BSc Nursing',), None),
+    'UG-PB-BSc-Nursing': ('UG', ('Professional', 'Medical'), ('PB BSc Nursing',), None),
+    'UG-BOTH':          ('UG', ('Professional', 'Medical'), ('BOTH',), None),
+    'UG-BPO':           ('UG', ('Professional', 'Medical'), ('BP&O',), None),
+    'UG-BASLP':         ('UG', ('Professional', 'Medical'), ('BASLP',), None),
+    'UG-BPMT':          ('UG', ('Professional', 'Medical'), ('BPMT',), None),
     'UG-BSc-Agri':      ('UG', ('Professional', 'Agriculture'), ('BSc Agri',), None),
     'UG-LLB':           ('UG', ('Professional',), ('LLB',), 'Law'),
     'UG-BEd':           ('UG', ('Professional',), ('BEd',), 'Education'),
@@ -398,6 +403,7 @@ COURSE_MAP = {
     'PG-MBA':           ('PG', ('Technical',), ('MBA',), None),
     # PG - Professional / Medical
     'PG-MD-MS':         ('PG', ('Professional', 'Medical'), ('MD', 'MS'), None),
+    'PG-MSc-Nursing':   ('PG', ('Professional', 'Medical'), ('MSc Nursing',), None),
     'PG-LLM':           ('PG', ('Professional',), ('LLM',), 'Law'),
     'PG-Other-Prof':    ('PG', ('Professional',), (), None),
     # PG - Non-Professional / Science
