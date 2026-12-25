@@ -3266,7 +3266,7 @@
                 "BHMS",
                 "BPTH",
                 "BOTH",
-                "B.Sc Nursing",
+                "BSc Nursing",
                 "BUMS",
                 "BP&O",
                 "BASLP"
@@ -3402,7 +3402,7 @@
                 "BHMS",
                 "BPTH",
                 "BOTH",
-                "B.Sc Nursing",
+                "BSc Nursing",
                 "BUMS",
                 "BP&O",
                 "BASLP"
@@ -3527,7 +3527,7 @@
                 "BHMS",
                 "BPTH",
                 "BOTH",
-                "B.Sc Nursing",
+                "BSc Nursing",
                 "BUMS",
                 "BP&O",
                 "BASLP"
@@ -3883,7 +3883,7 @@
             "percentage_rules": null,
             "max_gap_years": null,
             "minimum_education": null,
-            "previous_exam": null,
+            "previous_exam": "Graduation",
             "family_constraints": [],
             "special_categories": [],
             "special_condition": null,
@@ -3988,7 +3988,7 @@
             "percentage_rules": null,
             "max_gap_years": null,
             "minimum_education": null,
-            "previous_exam": null,
+            "previous_exam": "HSC",
             "family_constraints": [],
             "special_categories": [],
             "special_condition": null,
@@ -4082,13 +4082,15 @@
             "allowed_courses": [],
             "class_levels": [],
             "eligible_classes": [],
-            "eligible_streams": [],
+            "eligible_streams": [
+                "Science"
+            ],
             "min_previous_percentage": 60,
             "min_percentage_by_stream": null,
             "percentage_rules": null,
             "max_gap_years": null,
             "minimum_education": null,
-            "previous_exam": null,
+            "previous_exam": "HSC",
             "family_constraints": [],
             "special_categories": [],
             "special_condition": null,
@@ -4105,7 +4107,19 @@
                     "Mathematics": 50,
                     "Physics": 50
                 }
-            }
+            },
+            "subject_min_percentages": [
+                {
+                    "subject": "Mathematics",
+                    "min": 60,
+                    "op": "gt"
+                },
+                {
+                    "subject": "Physics",
+                    "min": 60,
+                    "op": "gt"
+                }
+            ]
         },
         "seat_quota": {
             "is_seat_limited": false,
@@ -4193,7 +4207,7 @@
             "percentage_rules": null,
             "max_gap_years": null,
             "minimum_education": null,
-            "previous_exam": null,
+            "previous_exam": "SSC",
             "family_constraints": [],
             "special_categories": [],
             "special_condition": {
@@ -4382,7 +4396,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "min_previous_percentage": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 36,
@@ -4519,7 +4536,10 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "percentage_rules": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 37,
@@ -4734,7 +4754,11 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "course_levels": "needs_official_verification",
+            "course_types": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 39,
@@ -5460,7 +5484,11 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "rule_evidence": {
+            "course_types": "needs_official_verification",
+            "allowed_courses": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 45,
@@ -5500,8 +5528,7 @@
                 "PG"
             ],
             "course_types": [
-                "Agriculture",
-                "Professional"
+                "Agriculture"
             ],
             "course_streams": [],
             "admission_types": [
@@ -5578,7 +5605,8 @@
         "updated_at": "2025",
         "notes": "",
         "rule_evidence": {
-            "income_criteria": "needs_official_verification"
+            "income_criteria": "needs_official_verification",
+            "course_types": "needs_official_verification"
         }
     }
 ]
