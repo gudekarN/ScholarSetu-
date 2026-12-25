@@ -505,6 +505,10 @@ def check_eligibility_route():
         }), 400
     effective_stream = derived_stream if derived_stream is not None else stream
 
+    # Generic UG-Other-NonProf carries "Science" only when the student explicitly selects Science.
+    if course_code == "UG-Other-NonProf" and effective_stream == "Science":
+        course_types = tuple(dict.fromkeys((*course_types, "Science")))
+
     inputs = {
         "domicile":              data.get("domicile"),
         "caste":                 data.get("caste"),

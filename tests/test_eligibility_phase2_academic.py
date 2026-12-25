@@ -822,6 +822,101 @@ class EligibilityPhase2AcademicTests(unittest.TestCase):
         self.assertIn("course_types", r_ba["failed_verified_rules"])
         self.assertIn("eligible_streams", r_ba["failed_verified_rules"])
 
+    def test_scheme_33_ug_other_nonprof_stream_handling_via_route(self):
+        client = self._client()
+
+        # 1. UG-Other-NonProf + Science -> emits Science in course_types; unverified subject/hsc_stream stay skipped
+        sci_resp = client.post(
+            "/student/check_eligibility",
+            json=self._base_route_payload(
+                course="UG-Other-NonProf",
+                stream="Science",
+                hsc_percentage=65,
+                hsc_stream="Science",
+                hsc_math_percentage=60,
+                hsc_physics_percentage=55,
+            ),
+        )
+        self.assertEqual(sci_resp.status_code, 200)
+        sci_by_id = {r["scheme_id"]: r for r in sci_resp.get_json()["match_results"]}
+        r33_sci = sci_by_id[33]
+        self.assertEqual(r33_sci["match_status"], MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION)
+        self.assertEqual(r33_sci["failed_verified_rules"], [])
+        self.assertIn("subject_min_percentages", r33_sci["unverified_conditions"])
+        self.assertIn("hsc_stream", r33_sci["unverified_conditions"])
+
+        # Overall HSC percentage cutoff remains active for UG-Other-NonProf + Science
+        sci_low_resp = client.post(
+            "/student/check_eligibility",
+            json=self._base_route_payload(
+                course="UG-Other-NonProf",
+                stream="Science",
+                hsc_percentage=59.99,
+            ),
+        )
+        self.assertEqual(sci_low_resp.status_code, 200)
+        r33_low = {r["scheme_id"]: r for r in sci_low_resp.get_json()["match_results"]}[33]
+        self.assertEqual(r33_low["match_status"], MATCH_STATUS_FAILS_VERIFIED)
+        self.assertEqual(r33_low["failed_verified_rules"], ["min_previous_percentage"])
+
+        # Unrelated scholarships preserve Non-Professional / non-Technical classifications
+        self.assertNotIn("course_types", sci_by_id[41]["failed_verified_rules"])
+        self.assertIn("course_types", sci_by_id[40]["failed_verified_rules"])
+
+        # 2. UG-Other-NonProf + Arts -> must NOT emit Science; fails Scheme 33 course_types & eligible_streams
+        arts_resp = client.post(
+            "/student/check_eligibility",
+            json=self._base_route_payload(
+                course="UG-Other-NonProf",
+                stream="Arts",
+                hsc_percentage=85,
+            ),
+        )
+        self.assertEqual(arts_resp.status_code, 200)
+        r33_arts = {r["scheme_id"]: r for r in arts_resp.get_json()["match_results"]}[33]
+        self.assertEqual(r33_arts["match_status"], MATCH_STATUS_FAILS_VERIFIED)
+        self.assertIn("course_types", r33_arts["failed_verified_rules"])
+        self.assertIn("eligible_streams", r33_arts["failed_verified_rules"])
+
+        # 3. UG-Other-NonProf + missing stream -> needs_student_information: ["stream"], not false rejection
+        miss_resp = client.post(
+            "/student/check_eligibility",
+            json=self._base_route_payload(
+                course="UG-Other-NonProf",
+                stream="",
+                hsc_percentage=85,
+            ),
+        )
+        self.assertEqual(miss_resp.status_code, 200)
+        r33_miss = {r["scheme_id"]: r for r in miss_resp.get_json()["match_results"]}[33]
+        self.assertEqual(r33_miss["match_status"], MATCH_STATUS_NEEDS_STUDENT_INFO)
+        self.assertEqual(r33_miss["failed_verified_rules"], [])
+        self.assertIn("stream", r33_miss["missing_student_info"])
+
+        # 4. Existing UG-BSc + Science behavior preserved (and conflicting stream still 400)
+        bsc_resp = client.post(
+            "/student/check_eligibility",
+            json=self._base_route_payload(
+                course="UG-BSc",
+                hsc_percentage=65,
+                hsc_math_percentage=60,
+                hsc_physics_percentage=55,
+            ),
+        )
+        self.assertEqual(bsc_resp.status_code, 200)
+        r33_bsc = {r["scheme_id"]: r for r in bsc_resp.get_json()["match_results"]}[33]
+        self.assertEqual(r33_bsc["match_status"], MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION)
+        self.assertEqual(r33_bsc["failed_verified_rules"], [])
+
+        bsc_conflict = client.post(
+            "/student/check_eligibility",
+            json=self._base_route_payload(course="UG-BSc", stream="Arts"),
+        )
+        self.assertEqual(bsc_conflict.status_code, 400)
+
+        # Static COURSE_MAP entry for UG-Other-NonProf stays non-Science
+        self.assertEqual(COURSE_MAP["UG-Other-NonProf"], ("UG", ("Non-Professional",), (), None))
+
     # ── 11. Phase 0 status precedence & Phase 1 income integration ───────────
 
     def test_status_precedence_and_route_summary_integrity(self):

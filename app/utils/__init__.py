@@ -311,9 +311,15 @@ def _evaluate_scheme(inputs, scholarship):
                 _add_unique(missing_student_info, "course_type")
             else:
                 normalized_user_types = {_normalize_token(ct) for ct in user_ctypes}
+                stream_dependent_science_ambiguous = (
+                    inputs.get("course_code") == "UG-Other-NonProf"
+                    and _is_missing(inputs.get("stream"))
+                    and normalized_allowed_types == {"science"}
+                )
                 if (
                     normalized_user_types.isdisjoint(normalized_allowed_types)
                     and not exact_course_ambiguous
+                    and not stream_dependent_science_ambiguous
                 ):
                     _add_unique(failed_verified_rules, "course_types")
 
