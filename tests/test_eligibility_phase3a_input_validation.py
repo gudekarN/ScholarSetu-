@@ -466,14 +466,18 @@ vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
                 self.assertEqual(r3["match_status"], MATCH_STATUS_FAILS_VERIFIED)
                 self.assertIn("max_gap_years", r3["failed_verified_rules"])
 
-                # Exact 2 gap years is allowed by current max_gap_years=2 (S25 strict <2 is deferred to Phase 3B)
+                # Exact 2 gap years is allowed by default inclusive max_gap_years=2 on all except S25 (strict < 2, Phase 3B.2)
                 resp_2 = client.post(
                     "/student/check_eligibility",
                     json=self._valid_payload(course=course, gender="Female", gap_years=2),
                 )
                 self.assertEqual(resp_2.status_code, 200)
                 r2 = {r["scheme_id"]: r for r in resp_2.get_json()["match_results"]}[sid]
-                self.assertNotIn("max_gap_years", r2["failed_verified_rules"])
+                if sid == 25:
+                    self.assertEqual(r2["match_status"], MATCH_STATUS_FAILS_VERIFIED)
+                    self.assertIn("max_gap_years", r2["failed_verified_rules"])
+                else:
+                    self.assertNotIn("max_gap_years", r2["failed_verified_rules"])
 
     def test_backend_allowlists_match_html_options_and_js_transformations(self):
         html = (ROOT / "app" / "templates" / "student_dashboard.html").read_text(encoding="utf-8")

@@ -746,3 +746,11 @@ The following audit findings are intentionally **not** modified in Phase 0:
 | **24.** Rajarshi Chhatrapati Shahu Maharaj Shikshan Shulkh Shishyavrutti Yojna (EBC) *(DTE)* | `eligibility.admission_types` | `["Regular"]` → `["CAP"]` | `24.pdf` p. 13, cl. 4 (GR `संकीर्ण-२०१७/प्र.क्र.३३२/तांशि-४`, 07 Oct 2017): CAP mandatory, excluding management/institute-level quota | `additional_conditions` states `"CAP admission mandatory"` and `documents_required` includes `"CAP Related Document"` (both now consistent); `seat_quota.cap_dependent` remains `false`; `eligible_directorates: ["DTE", "DOA"]` remains **inactive** via `rule_evidence.eligible_directorates = "needs_official_verification"` |
 
 *Note: Scheme **13** (`Tuition Fees and Examination Fees to VJNT Students`) was **not** modified.*
+
+## 13. Phase 3B.2 — Strict Gap-Year Boundary (Scheme 25)
+
+*Scope note: Added `eligibility.max_gap_years_op: "lt"` on Scheme **25** only in `app/static/data/scholarships.json`, and updated Rule `13` in `app/utils/__init__.py` to honor an optional `max_gap_years_op` (defaulting to inclusive `"lte"` for all other schemes). Added `"max_gap_years_op"` to `_ACTIVE_RULE_KEYS` so it is not flagged as an unverified key.*
+
+| Scheme ID & Name | Field(s) Modified | Before → After | Official Evidence | Effect |
+|---:|---|---|---|---|
+| **25.** Education Fee reimbursement for open category students affected due to SEBC and EWS reservation in medical and Dental colleges | `eligibility.max_gap_years_op` (alongside existing `max_gap_years: 2`) | Implicit `<= 2` → explicit `< 2` (`"lt"`) | MahaDBT 1.0 detail page (documented in Section 6, entry 25) and JSON `additional_conditions`: *"Applicant must not have academic gap of 2 or more years"* | `0` and `1` gap years pass the gap rule; `2` and `3` gap years fail `max_gap_years`; missing/blank gap years return `needs_student_information`. All other 44 schemes retain default inclusive `<=` gap-year behavior. |

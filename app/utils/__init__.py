@@ -50,6 +50,7 @@ _ACTIVE_RULE_KEYS = {
     "min_percentage_by_stream",
     "subject_min_percentages",
     "max_gap_years",
+    "max_gap_years_op",
 }
 
 _PREVIOUS_EXAM_PERCENT_FIELD = {
@@ -598,13 +599,15 @@ def _evaluate_scheme(inputs, scholarship):
             ):
                 _add_unique(failed_verified_rules, "subject_min_percentages")
 
-    # 13 — Gap Years
+    # 13 — Gap Years (default inclusive "lte" preserves existing schemes; explicit max_gap_years_op e.g. "lt")
     max_gap = elig.get("max_gap_years")
     if max_gap is not None and "max_gap_years" not in unverified_keys:
         user_gap = inputs.get("gap_years")
         if _is_missing(user_gap) or not _is_valid_gap_years(user_gap):
             _add_unique(missing_student_info, "gap_years")
-        elif user_gap > max_gap:
+        elif not _compare_numeric(
+            user_gap, max_gap, elig.get("max_gap_years_op"), "lte"
+        ):
             _add_unique(failed_verified_rules, "max_gap_years")
 
     if failed_verified_rules:

@@ -3160,6 +3160,7 @@
             "min_percentage_by_stream": null,
             "percentage_rules": null,
             "max_gap_years": 2,
+            "max_gap_years_op": "lt",
             "minimum_education": null,
             "previous_exam": null,
             "family_constraints": [],
