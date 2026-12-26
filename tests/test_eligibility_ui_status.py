@@ -1,11 +1,30 @@
-"""Contract test verifying student-eligibility.js honors Phase 0 match statuses."""
+"""Contract test verifying student-eligibility.js honors Phase 0 match statuses and Phase 3C.1 grouping."""
+import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.utils import MATCH_STATUS_LABELS, evaluate_eligibility_statuses
+
 JS_FILE = ROOT / "app" / "static" / "js" / "student-eligibility.js"
+SCHOLARSHIPS_JSON = ROOT / "app" / "static" / "data" / "scholarships.json"
+
+
+def _run_js(script, payload=None):
+    return subprocess.run(
+        ["node", "-e", script, str(JS_FILE)],
+        input=json.dumps(payload) if payload is not None else None,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
 
 
 @unittest.skipUnless(shutil.which("node"), "node is required to execute JS contract test")
@@ -88,6 +107,7 @@ const missingCard = sandbox.buildSchemeCard({
 }, {});
 assert(!missingCard.includes('You are eligible'));
 assert(missingCard.includes('Needs student information'));
+assert(missingCard.includes('status-needs-student-info'));
 assert(missingCard.includes('#3b82f6'));
 
 // 4. fails_verified_rule
@@ -102,6 +122,7 @@ const failedCard = sandbox.buildSchemeCard({
 }, {});
 assert(!failedCard.includes('You are eligible'));
 assert(failedCard.includes('Fails a verified rule'));
+assert(failedCard.includes('status-fails-verified'));
 assert(failedCard.includes('#dc2626'));
 
 // 5. passes_verified_rules
@@ -117,6 +138,7 @@ const passedCard = sandbox.buildSchemeCard({
 assert(!passedCard.includes('You are eligible'));
 assert(passedCard.includes('Passes verified rules'));
 assert(passedCard.includes('result-card eligible'));
+assert(passedCard.includes('status-passes-verified'));
 assert(passedCard.includes('#22c55e'));
 
 // 6. Fallback with missing match_status stays safe
@@ -152,16 +174,370 @@ assert(
   'Rendered stack must not claim You are eligible'
 );
 """
-        proc = subprocess.run(
-            ["node", "-e", script, str(JS_FILE)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = _run_js(script)
         self.assertEqual(
             proc.returncode,
             0,
             f"JS contract test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
+    def test_render_results_displays_all_four_statuses_and_all_45_schemes_once(self):
+        with open(SCHOLARSHIPS_JSON, "r", encoding="utf-8") as f:
+            scholarships = json.load(f)
+
+        inputs = {
+            "domicile": "Maharashtra",
+            "caste": "OBC",
+            "religion": "Hindu",
+            "income": 150000,
+            "ssc_status": "pass",
+            "course_code": "UG-BE-BTech",
+            "course_level": "UG",
+            "course_type": "Professional",
+            "course_types": ["Professional", "Technical"],
+            "canonical_courses": ["BE", "BTech"],
+            "stream": "Engineering",
+            "admission_type": "CAP",
+            "admission_exam_type": "CET",
+            "year": 2,
+            "percentage": 75.0,
+            "gap_years": None,
+            "applicant_type": "DayScholar",
+            "is_dependent": None,
+            "disability": False,
+            "disability_percentage": None,
+            "gender": "Male",
+            "employment_status": "NotWorking",
+            "institution_authority_verified": False,
+        }
+        match_results = evaluate_eligibility_statuses(inputs, scholarships)
+        summary = {status: 0 for status in MATCH_STATUS_LABELS}
+        for item in match_results:
+            summary[item["match_status"]] += 1
+        eligible_schemes = [
+            item for item in match_results
+            if not item["failed_verified_rules"] and not item["missing_student_info"]
+        ]
+
+        # Confirm real evaluation produces hidden schemes that Phase 3C.1 must now render
+        self.assertEqual(len(match_results), 45)
+        self.assertGreater(summary["needs_student_information"], 0)
+        self.assertGreater(summary["fails_verified_rule"], 0)
+
+        payload = {
+            "success": True,
+            "eligible_schemes": eligible_schemes,
+            "match_results": match_results,
+            "match_status_summary": summary,
+        }
+
+        script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+const elements = {};
+function getEl(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: { add() {}, remove() {} },
+      insertAdjacentHTML(pos, html) { this.innerHTML += html; },
+      scrollIntoView() {},
+      addEventListener() {},
+    };
+  }
+  return elements[id];
+}
+
+const sandbox = {
+  document: {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: getEl,
+    addEventListener() {},
+  },
+  window: { scrollTo() {} },
+  setTimeout: () => {},
+  console,
+};
+vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
+
+sandbox.renderResults(payload);
+const countHtml = getEl('elig-results-count').innerHTML;
+const stackHtml = getEl('elig-cards-stack').innerHTML;
+
+const statuses = [
+  'passes_verified_rules',
+  'needs_student_information',
+  'needs_official_verification',
+  'fails_verified_rule',
+];
+
+// All four status groups and accurate counts exist
+for (const status of statuses) {
+  const expected = payload.match_status_summary[status];
+  const pillRe = new RegExp(`data-status-count="${status}"[\\s\\S]*?<strong[^>]*>${expected}</strong>`);
+  assert(pillRe.test(countHtml), `Missing or wrong summary pill count for ${status}: expected ${expected}`);
+
+  const groupCountRe = new RegExp(`data-group-count="${status}"[^>]*>${expected}</span>`);
+  assert(groupCountRe.test(stackHtml), `Missing or wrong group header count for ${status}: expected ${expected}`);
+}
+
+// First three groups open by default; fails_verified_rule collapsed by default and expandable (<details>)
+for (const openStatus of ['passes_verified_rules', 'needs_student_information', 'needs_official_verification']) {
+  const openRe = new RegExp(`<details[^>]*data-status-group="${openStatus}"[^>]*\\bopen\\b`);
+  assert(openRe.test(stackHtml), `${openStatus} group should be open by default`);
+}
+const failTagMatch = stackHtml.match(/<details[^>]*data-status-group="fails_verified_rule"[^>]*>/);
+assert(failTagMatch, 'fails_verified_rule must render as an expandable <details> element');
+assert(!/\bopen\b/.test(failTagMatch[0]), 'fails_verified_rule must be collapsed by default');
+assert(stackHtml.includes('Click to expand'), 'Collapsed failed group must indicate it can be expanded');
+
+// All 45 scholarships appear exactly once
+const cardIds = [...stackHtml.matchAll(/id="result-card-(\d+)"/g)].map(m => Number(m[1]));
+assert.strictEqual(cardIds.length, 45, `Expected 45 rendered cards, got ${cardIds.length}`);
+assert.strictEqual(new Set(cardIds).size, 45, 'Duplicate scholarship cards detected');
+for (let id = 1; id <= 45; id++) {
+  assert(cardIds.includes(id), `Missing scholarship card for scheme_id=${id}`);
+}
+
+// No misleading confirmed eligibility copy
+assert(!stackHtml.includes('You are eligible'));
+assert(!countHtml.includes('You are eligible'));
+assert(!countHtml.includes('match your profile'));
+"""
+        proc = _run_js(script, payload)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"All-45 UI contract test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
+    def test_deduplication_and_dependency_lookup_outside_eligible_schemes(self):
+        script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const elements = {};
+function getEl(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: { add() {}, remove() {} },
+      insertAdjacentHTML(pos, html) { this.innerHTML += html; },
+      scrollIntoView() {},
+      addEventListener() {},
+    };
+  }
+  return elements[id];
+}
+
+const sandbox = {
+  document: {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: getEl,
+    addEventListener() {},
+  },
+  window: { scrollTo() {} },
+  setTimeout: () => {},
+  console,
+};
+vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
+
+const prereqFailed = {
+  scheme_id: 1,
+  name: 'Post-Matric Prerequisite Scheme',
+  department: 'SJSA',
+  selection_type: 'standard',
+  match_status: 'fails_verified_rule',
+  match_status_label: 'Fails a verified rule',
+  unverified_conditions: [],
+};
+const prereqMissing = {
+  scheme_id: 12,
+  name: 'ST Maintenance Prerequisite',
+  department: 'TDD',
+  selection_type: 'standard',
+  match_status: 'needs_student_information',
+  match_status_label: 'Needs student information',
+  unverified_conditions: [],
+};
+const dependentScheme = {
+  scheme_id: 3,
+  name: 'Dependent Scheme A',
+  department: 'SJSA',
+  selection_type: 'standard',
+  match_status: 'passes_verified_rules',
+  match_status_label: 'Passes verified rules',
+  dependent_on: [1, 12],
+  unverified_conditions: [],
+};
+const unverifiedScheme = {
+  scheme_id: 37,
+  name: 'Unverified Scheme',
+  department: 'DHE',
+  selection_type: 'standard',
+  match_status: 'needs_official_verification',
+  match_status_label: 'Needs official verification',
+  unverified_conditions: ['special_condition'],
+};
+
+sandbox.renderResults({
+  success: true,
+  // eligible_schemes intentionally excludes scheme 1 and scheme 12
+  eligible_schemes: [dependentScheme, unverifiedScheme],
+  // Include a duplicate entry for scheme 3 to confirm deduplication
+  match_results: [prereqFailed, prereqMissing, dependentScheme, dependentScheme, unverifiedScheme],
+  match_status_summary: {
+    passes_verified_rules: 1,
+    needs_student_information: 1,
+    needs_official_verification: 1,
+    fails_verified_rule: 1,
+  },
+});
+
+const stackHtml = getEl('elig-cards-stack').innerHTML;
+const cardIds = [...stackHtml.matchAll(/id="result-card-(\d+)"/g)].map(m => Number(m[1]));
+assert.deepStrictEqual(cardIds.sort((a, b) => a - b), [1, 3, 12, 37], 'Each scheme must appear once');
+
+// Dependency notice resolves names of schemes outside eligible_schemes
+assert(stackHtml.includes('Post-Matric Prerequisite Scheme'), 'Must resolve failed prerequisite name');
+assert(stackHtml.includes('ST Maintenance Prerequisite'), 'Must resolve needs_student_information prerequisite name');
+
+// Distinct status classes rendered
+assert(stackHtml.includes('status-passes-verified'));
+assert(stackHtml.includes('status-needs-student-info'));
+assert(stackHtml.includes('status-needs-verification'));
+assert(stackHtml.includes('status-fails-verified'));
+assert(!stackHtml.includes('You are eligible'));
+"""
+        proc = _run_js(script)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Deduplication/dependency test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
+    def test_mismatched_status_summary_uses_local_group_counts(self):
+        with open(SCHOLARSHIPS_JSON, "r", encoding="utf-8") as f:
+            scholarships = json.load(f)
+
+        inputs = {
+            "domicile": "Maharashtra",
+            "caste": "OBC",
+            "religion": "Hindu",
+            "income": 150000,
+            "ssc_status": "pass",
+            "course_code": "UG-BE-BTech",
+            "course_level": "UG",
+            "course_type": "Professional",
+            "course_types": ["Professional", "Technical"],
+            "canonical_courses": ["BE", "BTech"],
+            "stream": "Engineering",
+            "admission_type": "CAP",
+            "admission_exam_type": "CET",
+            "year": 2,
+            "percentage": 75.0,
+            "gap_years": None,
+            "applicant_type": "DayScholar",
+            "is_dependent": None,
+            "disability": False,
+            "disability_percentage": None,
+            "gender": "Male",
+            "employment_status": "NotWorking",
+            "institution_authority_verified": False,
+        }
+        match_results = evaluate_eligibility_statuses(inputs, scholarships)
+        local_counts = {status: 0 for status in MATCH_STATUS_LABELS}
+        for item in match_results:
+            local_counts[item["match_status"]] += 1
+
+        # Build a corrupted summary that still sums to 45 but has two wrong individual counts
+        bad_summary = dict(local_counts)
+        self.assertGreater(local_counts["fails_verified_rule"], 0)
+        bad_summary["passes_verified_rules"] += 1
+        bad_summary["fails_verified_rule"] -= 1
+        self.assertEqual(sum(bad_summary.values()), 45)
+        self.assertNotEqual(bad_summary["passes_verified_rules"], local_counts["passes_verified_rules"])
+        self.assertNotEqual(bad_summary["fails_verified_rule"], local_counts["fails_verified_rule"])
+
+        payload = {
+            "success": True,
+            "match_results": match_results,
+            "match_status_summary": bad_summary,
+            "expected_counts": local_counts,
+        }
+
+        script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+const elements = {};
+function getEl(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: { add() {}, remove() {} },
+      insertAdjacentHTML(pos, html) { this.innerHTML += html; },
+      scrollIntoView() {},
+      addEventListener() {},
+    };
+  }
+  return elements[id];
+}
+
+const sandbox = {
+  document: {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: getEl,
+    addEventListener() {},
+  },
+  window: { scrollTo() {} },
+  setTimeout: () => {},
+  console,
+};
+vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
+
+sandbox.renderResults(payload);
+const countHtml = getEl('elig-results-count').innerHTML;
+const stackHtml = getEl('elig-cards-stack').innerHTML;
+
+for (const status of Object.keys(payload.expected_counts)) {
+  const expected = payload.expected_counts[status];
+  const pillRe = new RegExp(`data-status-count="${status}"[\\s\\S]*?<strong[^>]*>${expected}</strong>`);
+  assert(pillRe.test(countHtml), `Expected local summary pill count ${expected} for ${status}`);
+
+  const groupCountRe = new RegExp(`data-group-count="${status}"[^>]*>${expected}</span>`);
+  assert(groupCountRe.test(stackHtml), `Expected local group header count ${expected} for ${status}`);
+}
+"""
+        proc = _run_js(script, payload)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Mismatched summary regression test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
 

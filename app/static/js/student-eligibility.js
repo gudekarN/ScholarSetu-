@@ -289,37 +289,175 @@ async function runEligibilityCheck(e) {
 
 // ── TASK 2-4 — Render results ──────────────────────────────────────────────────
 
+const ELIGIBILITY_STATUS_GROUPS = [
+    {
+        key: 'passes_verified_rules',
+        title: 'Passes Verified Rules',
+        subtitle: 'All automatically checked rules passed.',
+        accent: '#22c55e',
+        bg: 'rgba(34,197,94,.08)',
+        border: 'rgba(34,197,94,.3)',
+        text: '#166534',
+        collapsedByDefault: false,
+    },
+    {
+        key: 'needs_student_information',
+        title: 'Needs Student Information',
+        subtitle: 'Additional student details are needed to finish checking these schemes.',
+        accent: '#3b82f6',
+        bg: 'rgba(59,130,246,.08)',
+        border: 'rgba(59,130,246,.3)',
+        text: '#1d4ed8',
+        collapsedByDefault: false,
+    },
+    {
+        key: 'needs_official_verification',
+        title: 'Needs Official Verification',
+        subtitle: 'Checked rules passed, but one or more conditions require official verification.',
+        accent: '#d97706',
+        bg: 'rgba(217,119,6,.08)',
+        border: 'rgba(217,119,6,.3)',
+        text: '#92400e',
+        collapsedByDefault: false,
+    },
+    {
+        key: 'fails_verified_rule',
+        title: 'Fails Verified Rules',
+        subtitle: 'One or more verified eligibility rules did not match your submitted profile.',
+        accent: '#dc2626',
+        bg: 'rgba(220,38,38,.07)',
+        border: 'rgba(220,38,38,.28)',
+        text: '#991b1b',
+        collapsedByDefault: true,
+    },
+];
+
+const ELIGIBILITY_STATUS_KEYS = new Set(ELIGIBILITY_STATUS_GROUPS.map(g => g.key));
+
+function deduplicateSchemes(rawSchemes) {
+    const seenIds = new Set();
+    const result = [];
+    rawSchemes.forEach(s => {
+        if (!s || typeof s !== 'object') return;
+        const id = s.scheme_id;
+        if (id != null) {
+            if (seenIds.has(id)) return;
+            seenIds.add(id);
+        }
+        result.push(s);
+    });
+    return result;
+}
+
+function groupSchemesByStatus(schemes) {
+    const groups = {};
+    ELIGIBILITY_STATUS_GROUPS.forEach(g => { groups[g.key] = []; });
+    schemes.forEach(s => {
+        const statusKey = ELIGIBILITY_STATUS_KEYS.has(s.match_status)
+            ? s.match_status
+            : 'needs_official_verification';
+        groups[statusKey].push(s);
+    });
+    return groups;
+}
+
+function resolveStatusCounts(groups, summary) {
+    const hasValidSummary = summary && typeof summary === 'object'
+        && ELIGIBILITY_STATUS_GROUPS.every(g => Number.isInteger(summary[g.key]) && summary[g.key] >= 0);
+    const useSummary = hasValidSummary &&
+        ELIGIBILITY_STATUS_GROUPS.every(g => summary[g.key] === groups[g.key].length);
+
+    const counts = {};
+    ELIGIBILITY_STATUS_GROUPS.forEach(g => {
+        counts[g.key] = useSummary ? summary[g.key] : groups[g.key].length;
+    });
+    return counts;
+}
+
+function buildStatusSummaryHtml(total, counts) {
+    const noun = `scholarship${total !== 1 ? 's' : ''}`;
+    let headingText;
+    if (counts.needs_official_verification > 0) {
+        headingText = `${total} ${noun} checked — official verification required for ${counts.needs_official_verification}`;
+    } else if (counts.needs_student_information > 0) {
+        headingText = `${total} ${noun} checked — additional student information required for ${counts.needs_student_information}`;
+    } else if (counts.passes_verified_rules > 0) {
+        headingText = `${counts.passes_verified_rules} of ${total} ${noun} pass checked rules`;
+    } else {
+        headingText = `${total} ${noun} checked`;
+    }
+
+    const pills = ELIGIBILITY_STATUS_GROUPS.map(g => `
+        <span class="elig-status-pill elig-status-pill-${g.key}" data-status-count="${g.key}" style="
+            display:inline-flex; align-items:center; gap:6px;
+            padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700;
+            background:${g.bg}; border:1px solid ${g.border}; color:${g.text};">
+            ${escHtml(g.title)}: <strong style="color:${g.text};">${counts[g.key]}</strong>
+        </span>`).join('');
+
+    return `
+        <div class="elig-results-heading">${escHtml(headingText)}</div>
+        <div class="elig-status-summary" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+            ${pills}
+        </div>`;
+}
+
+function buildStatusGroupHtml(groupMeta, items, count, schemeMap) {
+    const openAttr = groupMeta.collapsedByDefault ? '' : ' open';
+    const expandHint = groupMeta.collapsedByDefault
+        ? `<span style="font-size:12px; font-weight:600; color:${groupMeta.text}; opacity:.85; margin-left:auto;">Click to expand</span>`
+        : '';
+    const bodyHtml = items.length > 0
+        ? items.map(scheme => buildSchemeCard(scheme, schemeMap)).join('')
+        : `<div class="elig-group-empty" style="font-size:13px; color:#6b7280; padding:10px 4px;">No scholarships in this group.</div>`;
+
+    return `
+    <details class="elig-status-group elig-status-group-${groupMeta.key}" data-status-group="${groupMeta.key}"${openAttr} style="
+        margin-bottom:16px; border:1.5px solid ${groupMeta.border}; border-left:5px solid ${groupMeta.accent};
+        border-radius:12px; background:${groupMeta.bg}; overflow:hidden;">
+        <summary style="
+            list-style:none; cursor:pointer; padding:14px 18px;
+            display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+            <span style="font-size:15px; font-weight:800; color:${groupMeta.text};">${escHtml(groupMeta.title)}</span>
+            <span data-group-count="${groupMeta.key}" style="
+                display:inline-flex; align-items:center; justify-content:center;
+                min-width:24px; height:22px; padding:0 8px; border-radius:999px;
+                background:${groupMeta.accent}; color:#ffffff; font-size:12px; font-weight:700;">${count}</span>
+            <span style="font-size:12.5px; color:#4b5563;">${escHtml(groupMeta.subtitle)}</span>
+            ${expandHint}
+        </summary>
+        <div class="elig-status-group-body" style="padding:14px 16px 4px; background:#ffffff; border-top:1px solid ${groupMeta.border};">
+            ${bodyHtml}
+        </div>
+    </details>`;
+}
+
 function renderResults(data) {
     const stack = document.getElementById('elig-cards-stack');
     const countEl = document.getElementById('elig-results-count');
-    const resultsEl = document.getElementById('elig-results');
 
     if (!data || !data.success) {
         renderError();
         return;
     }
 
-    const schemes = data.eligible_schemes || [];
+    const rawSchemes = Array.isArray(data.match_results)
+        ? data.match_results
+        : (Array.isArray(data.eligible_schemes) ? data.eligible_schemes : []);
+    const allSchemes = deduplicateSchemes(rawSchemes);
+    const groups = groupSchemesByStatus(allSchemes);
+    const counts = resolveStatusCounts(groups, data.match_status_summary);
 
-    // Update count heading
+    // Update count heading and 4-status summary pills
     if (countEl) {
-        const hasUnverified = schemes.some(s => s && s.match_status === 'needs_official_verification');
-        const hasMissingInfo = schemes.some(s => s && s.match_status === 'needs_student_information');
-        const noun = `scholarship${schemes.length !== 1 ? 's' : ''}`;
-        if (hasUnverified) {
-            countEl.innerHTML = `<span>${schemes.length}</span> ${noun} match checked rules — official verification required`;
-        } else if (hasMissingInfo) {
-            countEl.innerHTML = `<span>${schemes.length}</span> ${noun} need additional student information`;
-        } else {
-            countEl.innerHTML = `<span>${schemes.length}</span> ${noun} match checked rules`;
-        }
+        countEl.innerHTML = buildStatusSummaryHtml(allSchemes.length, counts);
     }
 
-    // Clear existing static cards
+    // Clear existing cards
     if (stack) stack.innerHTML = '';
 
     // TASK 4 — Empty state
-    if (schemes.length === 0) {
+    if (allSchemes.length === 0) {
         if (stack) {
             stack.innerHTML = `<div class="elig-empty-state" style="
                 text-align:center; padding:40px 20px; color:var(--text-light);
@@ -333,27 +471,28 @@ function renderResults(data) {
         return;
     }
 
-    // Build scheme ID lookup map for cross-reference
+    // Build scheme ID lookup map across all evaluated schemes for dependency notices
     const schemeMap = {};
-    schemes.forEach(s => {
-        if (s && s.scheme_id) {
+    allSchemes.forEach(s => {
+        if (s && s.scheme_id != null) {
             schemeMap[s.scheme_id] = s;
         }
     });
 
-    // TASK 3 — Incompatibility banners
-    const banners = buildIncompatibilityBanners(schemes);
+    // TASK 3 — Incompatibility banners (non-failed schemes only)
+    const nonFailedSchemes = allSchemes.filter(s => s.match_status !== 'fails_verified_rule');
+    const banners = buildIncompatibilityBanners(nonFailedSchemes);
     if (stack && banners) {
         stack.insertAdjacentHTML('beforebegin', banners);
     }
 
-    // TASK 2 — Render one card per scheme
-    schemes.forEach(scheme => {
-        if (scheme) {
-            const cardHtml = buildSchemeCard(scheme, schemeMap);
-            if (stack) stack.insertAdjacentHTML('beforeend', cardHtml);
-        }
-    });
+    // Render all four status groups
+    if (stack) {
+        const groupsHtml = ELIGIBILITY_STATUS_GROUPS
+            .map(g => buildStatusGroupHtml(g, groups[g.key], counts[g.key], schemeMap))
+            .join('');
+        stack.insertAdjacentHTML('beforeend', groupsHtml);
+    }
 
     showResultsPanel();
 }
@@ -652,24 +791,26 @@ function buildSchemeCard(scheme, schemeMap) {
         dependent_on, documents_required, official_link,
     } = scheme;
 
-    let cardClass = 'near-miss';
+    let cardClass = 'near-miss status-needs-verification';
     let accentColor = '#d97706';
     if (match_status === 'needs_student_information') {
-        cardClass = 'near-miss';
+        cardClass = 'near-miss status-needs-student-info';
         accentColor = '#3b82f6';
     } else if (match_status === 'fails_verified_rule') {
-        cardClass = 'near-miss';
+        cardClass = 'status-fails-verified';
         accentColor = '#dc2626';
     } else if (match_status === 'passes_verified_rules') {
-        cardClass = selection_type === 'cap_dependent' ? 'near-miss' : 'eligible';
+        cardClass = selection_type === 'cap_dependent'
+            ? 'near-miss status-passes-verified'
+            : 'eligible status-passes-verified';
         accentColor = selection_type === 'merit_based' ? '#a78bfa'
             : selection_type === 'cap_dependent' ? '#60a5fa'
                 : '#22c55e';
     } else if (match_status === 'needs_official_verification') {
-        cardClass = 'near-miss';
+        cardClass = 'near-miss status-needs-verification';
         accentColor = '#d97706';
     } else {
-        cardClass = 'near-miss';
+        cardClass = 'near-miss status-needs-verification';
         accentColor = '#d97706';
     }
 
