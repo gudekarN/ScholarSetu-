@@ -79,7 +79,8 @@ const unverifiedCard = sandbox.buildSchemeCard({
 }, {});
 assert(!unverifiedCard.includes('You are eligible'), 'Must not say You are eligible');
 assert(unverifiedCard.includes('Needs official verification'));
-assert(unverifiedCard.includes('result-card near-miss'));
+assert(unverifiedCard.includes('result-card status-needs-verification'));
+assert(!unverifiedCard.includes('near-miss'));
 assert(unverifiedCard.includes('#d97706'));
 assert(unverifiedCard.includes('Special eligibility condition'));
 assert(unverifiedCard.includes('Additional official conditions'));
@@ -137,8 +138,8 @@ const passedCard = sandbox.buildSchemeCard({
 }, {});
 assert(!passedCard.includes('You are eligible'));
 assert(passedCard.includes('Passes verified rules'));
-assert(passedCard.includes('result-card eligible'));
-assert(passedCard.includes('status-passes-verified'));
+assert(passedCard.includes('result-card status-passes-verified'));
+assert(!passedCard.includes('near-miss'));
 assert(passedCard.includes('#22c55e'));
 
 // 6. Fallback with missing match_status stays safe
@@ -786,6 +787,203 @@ assert.strictEqual(sandbox.buildFailedVerifiedRules(undefined), '');
             proc.returncode,
             0,
             f"Phase 3C.2 UI contract test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
+    def test_phase_3c3_banner_lifecycle_error_cleanup_status_classes_and_placeholders(self):
+        dashboard_html = (ROOT / "app" / "templates" / "student_dashboard.html").read_text(encoding="utf-8")
+        css_text = (ROOT / "app" / "static" / "css" / "student-eligibility.css").read_text(encoding="utf-8")
+
+        # 9. Dashboard HTML has no outdated placeholder count, mojibake, or income-bracket text
+        self.assertNotIn("3</span> scholarships match your profile", dashboard_html)
+        self.assertNotIn("match your profile", dashboard_html)
+        self.assertNotIn("✍", dashboard_html)
+        self.assertNotIn("Check Manually", dashboard_html)
+        self.assertNotIn("Almost eligible", dashboard_html)
+        self.assertNotIn("income bracket", dashboard_html.lower())
+        self.assertIn("Submit the form to check your scholarship eligibility.", dashboard_html)
+        self.assertIn('id="elig-results"', dashboard_html)
+        self.assertIn('id="elig-results-count"', dashboard_html)
+        self.assertIn('id="elig-cards-stack"', dashboard_html)
+
+        # CSS defines all four distinct status card/badge classes and accessible incompatibility banner
+        for cls in (
+            ".result-card.status-passes-verified",
+            ".result-card.status-needs-student-info",
+            ".result-card.status-needs-verification",
+            ".result-card.status-fails-verified",
+            ".badge-passes-verified",
+            ".badge-needs-student-info",
+            ".badge-needs-verification",
+            ".badge-fails-verified",
+            ".incompat-banner",
+        ):
+            self.assertIn(cls, css_text, f"Missing CSS rule for {cls}")
+        self.assertNotIn(".elig-results-count span {", css_text)
+
+        script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const elements = {};
+const banners = [];
+
+function getEl(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: { add() {}, remove() {} },
+      insertAdjacentHTML(pos, html) {
+        if (pos === 'beforebegin' && html.includes('incompat-banner')) {
+          const matches = html.match(/<div class="incompat-banner"[\s\S]*?<\/div>/g) || [];
+          matches.forEach(m => {
+            banners.push({
+              html: m,
+              remove() {
+                const idx = banners.indexOf(this);
+                if (idx >= 0) banners.splice(idx, 1);
+              },
+            });
+          });
+        } else {
+          this.innerHTML += html;
+        }
+      },
+      scrollIntoView() {},
+      addEventListener() {},
+    };
+  }
+  return elements[id];
+}
+
+const sandbox = {
+  document: {
+    querySelector: () => null,
+    querySelectorAll: (sel) => sel === '.incompat-banner' ? banners.slice() : [],
+    getElementById: getEl,
+    addEventListener() {},
+  },
+  window: { scrollTo() {} },
+  setTimeout: () => {},
+  console,
+};
+vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
+
+const sA = {
+  scheme_id: 1, name: 'Scheme A', department: 'D1', selection_type: 'standard',
+  match_status: 'passes_verified_rules', match_status_label: 'Passes verified rules',
+  incompatible_with: [2], unverified_conditions: [],
+};
+const sB = {
+  scheme_id: 2, name: 'Scheme B', department: 'D2', selection_type: 'standard',
+  match_status: 'passes_verified_rules', match_status_label: 'Passes verified rules',
+  incompatible_with: [1], unverified_conditions: [],
+};
+const payload = {
+  success: true,
+  match_results: [sA, sB],
+  match_status_summary: {
+    passes_verified_rules: 2, needs_student_information: 0,
+    needs_official_verification: 0, fails_verified_rule: 0,
+  },
+};
+
+// 1. Repeated renderResults() calls do not duplicate banners
+sandbox.renderResults(payload);
+assert.strictEqual(banners.length, 1, 'Expected 1 banner after first render');
+sandbox.renderResults(payload);
+assert.strictEqual(banners.length, 1, 'Expected 1 banner after repeated render (no duplicates)');
+
+// 4. Incompatibility banner uses accessible contrast styling and role="alert"
+assert(banners[0].html.includes('role="alert"'));
+assert(banners[0].html.includes('#7c2d12'));
+assert(banners[0].html.includes('#fffbeb'));
+assert(banners[0].html.includes('#b45309'));
+assert(!banners[0].html.includes('#f87171'));
+
+// 2. Rendering 0 results removes old banners and uses updated copy
+sandbox.renderResults({
+  success: true,
+  match_results: [],
+  match_status_summary: {
+    passes_verified_rules: 0, needs_student_information: 0,
+    needs_official_verification: 0, fails_verified_rule: 0,
+  },
+});
+assert.strictEqual(banners.length, 0, 'Empty result render must clear old banners');
+assert(!getEl('elig-cards-stack').innerHTML.toLowerCase().includes('income bracket'));
+assert(getEl('elig-cards-stack').innerHTML.includes('exact annual income'));
+
+// 3. renderError() clears old result counts, status pills, cards, and banners
+sandbox.renderResults(payload);
+assert.strictEqual(banners.length, 1);
+assert(getEl('elig-results-count').innerHTML.includes('elig-status-pill'));
+sandbox.renderError('Server error occurred.');
+assert.strictEqual(banners.length, 0, 'renderError must remove old banners');
+assert(!getEl('elig-results-count').innerHTML.includes('elig-status-pill'), 'renderError must clear stale status pills');
+assert(!getEl('elig-results-count').innerHTML.includes('2 scholarships'), 'renderError must clear stale count');
+assert(getEl('elig-cards-stack').innerHTML.includes('role="alert"'));
+assert(getEl('elig-cards-stack').innerHTML.includes('Server error occurred.'));
+
+// 3b. resetEligibility() clears stale banners, counts, and cards
+sandbox.renderResults(payload);
+assert.strictEqual(banners.length, 1);
+sandbox.resetEligibility();
+assert.strictEqual(banners.length, 0);
+assert.strictEqual(getEl('elig-cards-stack').innerHTML, '');
+assert.strictEqual(getEl('elig-results-count').textContent, 'Eligibility Results');
+
+// 5 & 6. Legacy fallback buildBadge never implies eligibility
+const legacyMerit = sandbox.buildBadge('merit_based', undefined, undefined);
+assert(!legacyMerit.includes('You may be eligible'));
+assert(!legacyMerit.includes('You may qualify'));
+assert(legacyMerit.includes('Needs official verification'));
+assert(legacyMerit.includes('merit/ranking selection'));
+assert(legacyMerit.includes('badge-needs-verification'));
+
+const legacyCap = sandbox.buildBadge('cap_dependent', undefined, undefined);
+assert(!legacyCap.includes('You may be eligible'));
+assert(!legacyCap.includes('You may qualify'));
+assert(legacyCap.includes('Needs official verification'));
+assert(legacyCap.includes('CAP seat dependent'));
+assert(legacyCap.includes('badge-needs-verification'));
+
+// 7 & 8. All four statuses receive distinct card/badge classes; passes_verified_rules + cap_dependent stays green
+const cases = [
+  ['passes_verified_rules', 'standard', 'status-passes-verified', 'badge-passes-verified', '#22c55e'],
+  ['passes_verified_rules', 'cap_dependent', 'status-passes-verified', 'badge-passes-verified', '#22c55e'],
+  ['passes_verified_rules', 'merit_based', 'status-passes-verified', 'badge-passes-verified', '#22c55e'],
+  ['needs_student_information', 'standard', 'status-needs-student-info', 'badge-needs-student-info', '#3b82f6'],
+  ['needs_official_verification', 'standard', 'status-needs-verification', 'badge-needs-verification', '#d97706'],
+  ['fails_verified_rule', 'standard', 'status-fails-verified', 'badge-fails-verified', '#dc2626'],
+];
+for (const [status, selType, cardCls, badgeCls, accent] of cases) {
+  const html = sandbox.buildSchemeCard({
+    scheme_id: 50, name: 'Test Scheme', department: 'Dept',
+    selection_type: selType, match_status: status, unverified_conditions: [],
+  }, {});
+  assert(html.includes(`result-card ${cardCls}`), `Expected ${cardCls} for ${status}/${selType}`);
+  assert(html.includes(`result-badge ${badgeCls}`), `Expected ${badgeCls} for ${status}/${selType}`);
+  assert(html.includes(`border-left:4px solid ${accent}`), `Expected ${accent} for ${status}/${selType}`);
+  assert(!html.includes('near-miss'), `Must not use near-miss for ${status}/${selType}`);
+  assert(!html.includes('badge-near-miss'), `Must not use badge-near-miss for ${status}/${selType}`);
+}
+
+// Amber badge contrast uses WCAG AA dark amber (#92400e)
+const amberBadge = sandbox.buildBadge('standard', 'needs_official_verification');
+assert(amberBadge.includes('#92400e'));
+assert(!amberBadge.includes('#b45309'));
+"""
+        proc = _run_js(script)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Phase 3C.3 UI regression test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
 

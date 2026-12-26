@@ -374,6 +374,10 @@ function resolveStatusCounts(groups, summary) {
     return counts;
 }
 
+function clearIncompatibilityBanners() {
+    document.querySelectorAll('.incompat-banner').forEach(el => el.remove());
+}
+
 function buildStatusSummaryHtml(total, counts) {
     const noun = `scholarship${total !== 1 ? 's' : ''}`;
     let headingText;
@@ -389,15 +393,13 @@ function buildStatusSummaryHtml(total, counts) {
 
     const pills = ELIGIBILITY_STATUS_GROUPS.map(g => `
         <span class="elig-status-pill elig-status-pill-${g.key}" data-status-count="${g.key}" style="
-            display:inline-flex; align-items:center; gap:6px;
-            padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700;
             background:${g.bg}; border:1px solid ${g.border}; color:${g.text};">
             ${escHtml(g.title)}: <strong style="color:${g.text};">${counts[g.key]}</strong>
         </span>`).join('');
 
     return `
         <div class="elig-results-heading">${escHtml(headingText)}</div>
-        <div class="elig-status-summary" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+        <div class="elig-status-summary">
             ${pills}
         </div>`;
 }
@@ -453,7 +455,8 @@ function renderResults(data) {
         countEl.innerHTML = buildStatusSummaryHtml(allSchemes.length, counts);
     }
 
-    // Clear existing cards
+    // Clear existing banners and cards before rendering new results
+    clearIncompatibilityBanners();
     if (stack) stack.innerHTML = '';
 
     // TASK 4 — Empty state
@@ -463,8 +466,8 @@ function renderResults(data) {
                 text-align:center; padding:40px 20px; color:var(--text-light);
                 font-size:15px; line-height:1.7;">
                 <div style="font-size:36px; margin-bottom:12px;">🔍</div>
-                <div>No schemes match your profile.</div>
-                <div style="margin-top:4px; font-size:13px;">Try adjusting your inputs — e.g. change income bracket or course level.</div>
+                <div>No scholarship results were returned.</div>
+                <div style="margin-top:4px; font-size:13px;">Try adjusting your inputs — e.g. exact annual income or course selection — and check again.</div>
             </div>`;
         }
         showResultsPanel();
@@ -508,8 +511,14 @@ function showResultsPanel() {
 
 function renderError(msg) {
     const stack = document.getElementById('elig-cards-stack');
+    const countEl = document.getElementById('elig-results-count');
+
+    clearIncompatibilityBanners();
+    if (countEl) {
+        countEl.innerHTML = `<div class="elig-results-heading">Unable to check eligibility</div>`;
+    }
     if (stack) {
-        stack.innerHTML = `<div class="elig-error-state" style="
+        stack.innerHTML = `<div class="elig-error-state" role="alert" style="
             text-align:center; padding:40px 20px; color:var(--text-light);
             font-size:15px; line-height:1.7;">
             <div style="font-size:36px; margin-bottom:12px;">⚠️</div>
@@ -530,29 +539,22 @@ function buildBadge(selectionType, matchStatus, matchStatusLabel) {
 
     if (matchStatus === 'needs_official_verification') {
         const label = matchStatusLabel || 'Needs official verification';
-        return `<span class="result-badge badge-near-miss" style="background:rgba(217,119,6,.12); color:#b45309; border-color:rgba(217,119,6,.35);">⚠️ ${escHtml(label + selectionNote)}</span>`;
+        return `<span class="result-badge badge-needs-verification" style="background:rgba(217,119,6,.12); color:#92400e; border-color:rgba(217,119,6,.35);">⚠️ ${escHtml(label + selectionNote)}</span>`;
     }
     if (matchStatus === 'needs_student_information') {
         const label = matchStatusLabel || 'Needs student information';
-        return `<span class="result-badge badge-near-miss" style="background:rgba(59,130,246,.12); color:#1d4ed8; border-color:rgba(59,130,246,.3);">ℹ️ ${escHtml(label + selectionNote)}</span>`;
+        return `<span class="result-badge badge-needs-student-info" style="background:rgba(37,99,235,.10); color:#1d4ed8; border-color:rgba(37,99,235,.3);">ℹ️ ${escHtml(label + selectionNote)}</span>`;
     }
     if (matchStatus === 'fails_verified_rule') {
         const label = matchStatusLabel || 'Fails a verified rule';
-        return `<span class="result-badge badge-near-miss" style="background:rgba(220,38,38,.1); color:#b91c1c; border-color:rgba(220,38,38,.3);">❌ ${escHtml(label)}</span>`;
+        return `<span class="result-badge badge-fails-verified" style="background:rgba(220,38,38,.09); color:#991b1b; border-color:rgba(220,38,38,.3);">❌ ${escHtml(label)}</span>`;
     }
     if (matchStatus === 'passes_verified_rules') {
         const label = matchStatusLabel || 'Passes verified rules';
-        return `<span class="result-badge badge-eligible">✅ ${escHtml(label + selectionNote)}</span>`;
+        return `<span class="result-badge badge-passes-verified" style="background:rgba(22,163,74,.12); color:#166534; border-color:rgba(22,163,74,.3);">✅ ${escHtml(label + selectionNote)}</span>`;
     }
 
-    switch (selectionType) {
-        case 'merit_based':
-            return `<span class="result-badge badge-near-miss" style="background:rgba(139,92,246,.15); color:#a78bfa; border-color:rgba(139,92,246,.3);">⭐ You may be eligible — selection based on merit/ranking</span>`;
-        case 'cap_dependent':
-            return `<span class="result-badge badge-near-miss" style="background:rgba(59,130,246,.12); color:#60a5fa; border-color:rgba(59,130,246,.3);">🔵 You may qualify — subject to CAP seat availability</span>`;
-        default:
-            return `<span class="result-badge badge-near-miss" style="background:rgba(217,119,6,.12); color:#b45309; border-color:rgba(217,119,6,.35);">⚠️ Needs official verification</span>`;
-    }
+    return `<span class="result-badge badge-needs-verification" style="background:rgba(217,119,6,.12); color:#92400e; border-color:rgba(217,119,6,.35);">⚠️ ${escHtml('Needs official verification' + selectionNote)}</span>`;
 }
 
 function formatMissingStudentInfo(key) {
@@ -995,26 +997,19 @@ function buildSchemeCard(scheme, schemeMap) {
         dependent_on, documents_required, official_link,
     } = scheme;
 
-    let cardClass = 'near-miss status-needs-verification';
+    let cardClass = 'status-needs-verification';
     let accentColor = '#d97706';
     if (match_status === 'needs_student_information') {
-        cardClass = 'near-miss status-needs-student-info';
+        cardClass = 'status-needs-student-info';
         accentColor = '#3b82f6';
     } else if (match_status === 'fails_verified_rule') {
         cardClass = 'status-fails-verified';
         accentColor = '#dc2626';
     } else if (match_status === 'passes_verified_rules') {
-        cardClass = selection_type === 'cap_dependent'
-            ? 'near-miss status-passes-verified'
-            : 'eligible status-passes-verified';
-        accentColor = selection_type === 'merit_based' ? '#a78bfa'
-            : selection_type === 'cap_dependent' ? '#60a5fa'
-                : '#22c55e';
+        cardClass = 'status-passes-verified';
+        accentColor = '#22c55e';
     } else if (match_status === 'needs_official_verification') {
-        cardClass = 'near-miss status-needs-verification';
-        accentColor = '#d97706';
-    } else {
-        cardClass = 'near-miss status-needs-verification';
+        cardClass = 'status-needs-verification';
         accentColor = '#d97706';
     }
 
@@ -1080,9 +1075,9 @@ function buildIncompatibilityBanners(schemes) {
     if (allExclusive.length > 0 && schemes.length > 1) {
         const nameList = allExclusive.map(s => `<strong>${escHtml(s.name)}</strong>`).join(', ');
         banners.push(`
-        <div class="incompat-banner" style="margin-bottom:16px; padding:12px 16px;
-            background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3); border-radius:9px;
-            font-size:13px; color:#f87171; line-height:1.6;">
+        <div class="incompat-banner" role="alert" style="margin-bottom:16px; padding:12px 16px;
+            background:#fffbeb; border:1.5px solid #f59e0b; border-left:5px solid #b45309; border-radius:9px;
+            font-size:13px; color:#7c2d12; line-height:1.6;">
             ⚠️ Some schemes below are mutually exclusive — you can only apply to <strong>ONE</strong> of: ${nameList}
         </div>`);
     }
@@ -1099,9 +1094,9 @@ function buildIncompatibilityBanners(schemes) {
             if (aIncompat || bIncompat) {
                 warned.add(pairKey);
                 banners.push(`
-                <div class="incompat-banner" style="margin-bottom:16px; padding:12px 16px;
-                    background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3); border-radius:9px;
-                    font-size:13px; color:#f87171; line-height:1.6;">
+                <div class="incompat-banner" role="alert" style="margin-bottom:16px; padding:12px 16px;
+                    background:#fffbeb; border:1.5px solid #f59e0b; border-left:5px solid #b45309; border-radius:9px;
+                    font-size:13px; color:#7c2d12; line-height:1.6;">
                     ⚠️ <strong>${escHtml(a.name)}</strong> and <strong>${escHtml(b.name)}</strong> are mutually exclusive — you can only apply to one of these two.
                 </div>`);
             }
@@ -1121,7 +1116,13 @@ function resetEligibility() {
     const resultsEl = document.getElementById('elig-results');
     if (resultsEl) resultsEl.classList.remove('visible');
 
-    document.querySelectorAll('.incompat-banner').forEach(el => el.remove());
+    clearIncompatibilityBanners();
+
+    const countEl = document.getElementById('elig-results-count');
+    if (countEl) countEl.textContent = 'Eligibility Results';
+
+    const stack = document.getElementById('elig-cards-stack');
+    if (stack) stack.innerHTML = '';
 
     document.getElementById('elig-form-card').style.display = '';
     const panel = document.getElementById('panel-eligibility');

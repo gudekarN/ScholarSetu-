@@ -136,8 +136,61 @@
     color: var(--navy);
 }
 
-.elig-results-count span {
+.elig-results-count .elig-results-highlight {
     color: var(--green);
+}
+
+.elig-status-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.elig-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.elig-status-pill-passes_verified_rules {
+    background: rgba(22, 163, 74, .10);
+    border: 1px solid rgba(22, 163, 74, .30);
+    color: #166534;
+}
+
+.elig-status-pill-needs_student_information {
+    background: rgba(37, 99, 235, .09);
+    border: 1px solid rgba(37, 99, 235, .30);
+    color: #1d4ed8;
+}
+
+.elig-status-pill-needs_official_verification {
+    background: rgba(217, 119, 6, .10);
+    border: 1px solid rgba(217, 119, 6, .35);
+    color: #92400e;
+}
+
+.elig-status-pill-fails_verified_rule {
+    background: rgba(220, 38, 38, .08);
+    border: 1px solid rgba(220, 38, 38, .28);
+    color: #991b1b;
+}
+
+.incompat-banner {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #fffbeb;
+    border: 1.5px solid #f59e0b;
+    border-left: 5px solid #b45309;
+    border-radius: 9px;
+    font-size: 13px;
+    color: #7c2d12;
+    line-height: 1.6;
 }
 
 .elig-reset-btn {
@@ -190,6 +243,22 @@
     border-left-color: #D97706;
 }
 
+.result-card.status-passes-verified {
+    border-left-color: #22c55e;
+}
+
+.result-card.status-needs-student-info {
+    border-left-color: #3b82f6;
+}
+
+.result-card.status-needs-verification {
+    border-left-color: #d97706;
+}
+
+.result-card.status-fails-verified {
+    border-left-color: #dc2626;
+}
+
 .result-card-top {
     display: flex;
     align-items: flex-start;
@@ -217,8 +286,32 @@
 
 .badge-near-miss {
     background: rgba(217, 119, 6, .1);
-    color: #D97706;
+    color: #92400e;
     border: 1px solid rgba(217, 119, 6, .25);
+}
+
+.badge-passes-verified {
+    background: rgba(22, 163, 74, .12);
+    color: #166534;
+    border: 1px solid rgba(22, 163, 74, .30);
+}
+
+.badge-needs-student-info {
+    background: rgba(37, 99, 235, .10);
+    color: #1d4ed8;
+    border: 1px solid rgba(37, 99, 235, .30);
+}
+
+.badge-needs-verification {
+    background: rgba(217, 119, 6, .12);
+    color: #92400e;
+    border: 1px solid rgba(217, 119, 6, .35);
+}
+
+.badge-fails-verified {
+    background: rgba(220, 38, 38, .09);
+    color: #991b1b;
+    border: 1px solid rgba(220, 38, 38, .30);
 }
 
 .result-benefit-pill {
