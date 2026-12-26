@@ -219,7 +219,12 @@ class EligibilityPhase2DirectorateMetadataTests(unittest.TestCase):
                     self.assertEqual(n["match_status"], b["match_status"])
                     self.assertEqual(n["failed_verified_rules"], b["failed_verified_rules"])
                     self.assertEqual(n["missing_student_info"], b["missing_student_info"])
-                    self.assertEqual(n["unverified_conditions"], b["unverified_conditions"])
+                    expected_unverified = (
+                        [c for c in b["unverified_conditions"] if c != "income_criteria"]
+                        if sid == 45
+                        else b["unverified_conditions"]
+                    )
+                    self.assertEqual(n["unverified_conditions"], expected_unverified)
 
 
 if __name__ == "__main__":

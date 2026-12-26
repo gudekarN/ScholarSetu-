@@ -5545,7 +5545,8 @@
             "nationality": null,
             "income_criteria": {
                 "max": 800000,
-                "min": null
+                "min": null,
+                "max_op": "lte"
             },
             "income_slabs": [],
             "income_definition": null,
@@ -5630,11 +5631,10 @@
             "FRA Copy"
         ],
         "renewal_policy": [],
-        "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
+        "official_link": "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A14D02B3B9D1B4C86EFDF20E447AB42D8B9E7FDA684F6DF59",
         "updated_at": "2025",
         "notes": "",
         "rule_evidence": {
-            "income_criteria": "needs_official_verification",
             "course_types": "needs_official_verification",
             "eligible_directorates": "needs_official_verification"
         }

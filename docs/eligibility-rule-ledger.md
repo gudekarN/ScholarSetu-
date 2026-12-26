@@ -769,3 +769,23 @@ The following audit findings are intentionally **not** modified in Phase 0:
 
 ### Remaining Unresolved Conditions on Scheme 43
 - `Institute Level` admission option still absent from `#elig-admission`; non-CET clause (`26.pdf` p. 6 cl. 4(अ)), 2-child limit (`p. 2 cl. 4(ब)`), SSC passed in MH (`p. 7 cl. 5(ग)`), no concurrent scholarship (`cl. 5(क)`), no distance/part-time (`cl. 5(घ)`), and 50% attendance (`p. 10 cl. 8`) remain uncollected (`additional_conditions` keeps non-failing results at `needs_official_verification`).
+
+## 15. Phase 3B.4 — Scheme 45 Income Activation & Official Link Correction
+
+*Scope note: Updated Scheme **45** only in `app/static/data/scholarships.json`. Scheme **43**, directorate matching, course-type matching, matcher logic, frontend files, and orphan handling were not modified.*
+
+| Scheme ID & Name | Field(s) Modified | Before → After | Official Evidence |
+|---:|---|---|---|
+| **45.** Scholarship for students of minority communities pursuing Higher and Professional courses of MCAER Department | `eligibility.income_criteria`, `rule_evidence.income_criteria`, `official_link` | `income_criteria`: `{"max": 800000, "min": null}` (skipped) → `{"max": 800000, "min": null, "max_op": "lte"}` (**active**); removed **only** `rule_evidence.income_criteria` (kept `course_types` and `eligible_directorates` as `needs_official_verification`); `official_link`: generic `login/login` → MCAER Scheme 45 URL (`...DF59`) | • Live MahaDBT 1.0 MCAER page (`...DF59`, heading *Scholarship for student communities pursuing higher and Professional Courses (MCAER)*, links `/PDF/88.pdf`), eligibility bullet `g)`: *"The Total Annual Income of Family / Guardian should not be more than 8 Lakhs."*<br>• `88.pdf` p. 3, cl. 4(इ) (GR `अविवि २०२०/प्र.क्र.५०/का-६`, 04 Oct 2022; byte-for-byte identical to `35.pdf`, 8 pp.): *"या शिष्यवृत्ती योजनेचा लाभ घेण्यासाठी संबंधित अल्पसंख्याक विद्यार्थ्यांच्या कुटुंबाचे सर्व स्रोतांद्वारे मिळणारे वार्षिक उत्पन्न रु ८.०० लक्ष वा त्यापेक्षा कमी असेल असे विद्यार्थी या योजनेसाठी पात्र राहतील."* (*annual family income from all sources is ₹8.00 lakh or less*).<br>• `88.pdf` p. 3, cl. 4(ड) & p. 4, cl. 7(4) & p. 5, cl. 9(1): designates DG, MCAER, Pune as nodal officer for agricultural university courses. |
+
+### Orphan (`अनाथ`) Provision — Documentation Exception Only
+- Per `88.pdf` p. 5, cl. 9(4), if a student's parents are deceased and submitting a parental income certificate is difficult, the institution verifies the other required documents and recommends the case to the competent authority for case-by-case eligibility certification.
+- **This is strictly a documentation/certificate-submission exception, NOT an income-limit exemption or higher-income branch.** No orphan exemption flag or form field is implemented in Phase 3B.4; leaving income blank safely yields `needs_student_information: ["income"]`.
+
+### Corrigendum Note (`88.pdf`)
+- Unlike `26.pdf` (pp. 1–4), `88.pdf` (8 pp.) does **not** include the 27 March 2023 corrigendum (`अविवि २०२०/प्र.क्र.५०/का-६`). That corrigendum (verified in `26.pdf` p. 2 for the same umbrella GR) does not change the ₹8.00 lakh cap; it updates the 2-child wording, moves SSC-from-MH into eligibility, and tightens cl. 8(4) income-certificate documentation (Tahsildar/competent authority + certified ITR copy if parents are taxpayers).
+
+### Existing Gaps Preserved (Not Fixed in Phase 3B.4)
+- **`Diploma` level gap:** `88.pdf` p. 2, cl. 1(2)(ग) covers full-time agricultural degree, **diploma**, and PG courses, whereas Scheme 45 JSON currently lists `course_levels: ["UG", "PG"]` only (and the live page mentions Graduation / Post Graduation Degree).
+- **`Institute Level` admission gap:** `#elig-admission` still offers only `Regular` and `CAP`, omitting `Institute Level` required by Scheme 45 (`["CAP", "Institute Level"]`).
+- **Inactive rules kept unverified:** `rule_evidence.course_types` and `rule_evidence.eligible_directorates` remain `needs_official_verification`. Non-CET clause (`cl. 4(अ)`), 2-child limit (`cl. 4(ब)`), SSC passed in MH (`cl. 5(ग)`), no concurrent scholarship (`cl. 5(क)`), no paid internship (`cl. 5(ख)`), no distance/part-time (`cl. 5(घ)`), 50% attendance (`cl. 8`), and 2+ full failures (`cl. 11`) remain uncollected.

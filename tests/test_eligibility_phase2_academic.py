@@ -617,15 +617,25 @@ class EligibilityPhase2AcademicTests(unittest.TestCase):
         self.assertIn("course_types", r44["unverified_conditions"])
         self.assertIn("allowed_courses", r44["unverified_conditions"])
 
-        # Scheme 45: income_criteria and course_types skipped (no false pass or LLB->Agri misclass)
+        # Scheme 45: course_types and eligible_directorates remain skipped (no LLB->Agri misclass);
+        # income_criteria <= 800000 is now active (Phase 3B.4)
         r45 = evaluate_eligibility_statuses(
-            _course_inputs("UG-BSc-Agri", religion="Muslim", admission_type="CAP", income=5000000),
+            _course_inputs("UG-BSc-Agri", religion="Muslim", admission_type="CAP", income=800000),
             [self.schemes[45]],
         )[0]
         self.assertEqual(r45["match_status"], MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION)
         self.assertEqual(r45["failed_verified_rules"], [])
         self.assertIn("course_types", r45["unverified_conditions"])
-        self.assertIn("income_criteria", r45["unverified_conditions"])
+        self.assertIn("eligible_directorates", r45["unverified_conditions"])
+        self.assertNotIn("income_criteria", r45["unverified_conditions"])
+
+        r45_high = evaluate_eligibility_statuses(
+            _course_inputs("UG-BSc-Agri", religion="Muslim", admission_type="CAP", income=5000000),
+            [self.schemes[45]],
+        )[0]
+        self.assertEqual(r45_high["match_status"], MATCH_STATUS_FAILS_VERIFIED)
+        self.assertEqual(r45_high["failed_verified_rules"], ["income_criteria"])
+        self.assertIn("course_types", r45_high["unverified_conditions"])
 
     def test_scheme_30_dependent_status_separate_from_applicant_type(self):
         s30 = self.schemes[30]

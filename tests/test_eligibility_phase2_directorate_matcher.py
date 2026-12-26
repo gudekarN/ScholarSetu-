@@ -264,7 +264,12 @@ class EligibilityPhase2DirectorateMatcherTests(unittest.TestCase):
                     self.assertEqual(n["match_status"], o["match_status"])
                     self.assertEqual(n["failed_verified_rules"], o["failed_verified_rules"])
                     self.assertEqual(n["missing_student_info"], o["missing_student_info"])
-                    self.assertEqual(n["unverified_conditions"], o["unverified_conditions"])
+                    expected_unverified = (
+                        [c for c in o["unverified_conditions"] if c != "income_criteria"]
+                        if o["scheme_id"] == 45
+                        else o["unverified_conditions"]
+                    )
+                    self.assertEqual(n["unverified_conditions"], expected_unverified)
 
 
 if __name__ == "__main__":
