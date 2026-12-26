@@ -712,3 +712,26 @@ The following audit findings are intentionally **not** modified in Phase 0:
 - **`partial_portal_only` (7):** `UG-PB-BSc-Nursing`, `UG-BOTH`, `UG-BPO`, `UG-BASLP`, `UG-BPMT`, `PG-MD-MS`, `PG-MSc-Nursing` (all `DMER`; GR course-level enumeration incomplete).
 - **`unverified` (4 — known course, unknown authority; `needs_exact_course=False`):** `UG-BCA`, `UG-BBA`, `PG-ME-MTech`, `ITI`.
 - **`generic_ambiguous` (8 — generic/combined; `needs_exact_course=True`):** `UG-Other-Prof`, `UG-Other-NonProf`, `PG-Other-Prof`, `PG-Other-NonProf`, `Diploma-Other`, `PhD-Tech`, `PhD-Prof`, `PhD-NonProf`.
+
+## 11. Phase 2 Step 2C — Directorate Matcher Activation (Wave 1)
+
+*Scope note: Added `"eligible_directorates"` to `_ACTIVE_RULE_KEYS` and implemented fail-safe Rule `6e` in `app/utils/__init__.py`. Passed `COURSE_DIRECTORATE_MAP` metadata from `app/routes/student.py` with backend-derived `"institution_authority_verified": False` (never accepted from client payloads, query params, or form data). Removed `rule_evidence.eligible_directorates` on Schemes **23, 31, 41, and 43 only**.*
+
+| Scheme ID | `eligible_directorates` | Rule `6e` Status in Step 2C | Preserved Unresolved Conditions |
+|---:|---|---|---|
+| **23** | `["DTE"]` | **Active** | `admission_types` (`Regular` vs `CAP`), stray `non_professional_courses_max: 100000`, base 13 Oct 2016 GR gap, DOA gap, `unverified_conditions` |
+| **24** | `["DTE", "DOA"]` | **Inactive** (`rule_evidence.eligible_directorates = "needs_official_verification"`) | Separate DOA portal workflow & `UG-BFA` split; `admission_types` (`Regular` vs `CAP`) |
+| **31** | `["DHE"]` | **Active** | `B.Ed.` exclusion, part-time work contradiction, `50%` vs `55%` renewal, `additional_conditions`, `selection_criteria` |
+| **41** | `["DHE"]` | **Active** | Live page HTTP 500, Appendix C non-operational list, `Regular` vs `CAP` split, `additional_conditions` |
+| **43** | `["DTE"]` | **Active** | `rule_evidence.income_criteria = "needs_official_verification"`, wrong `official_link`, `Institute Level` form option gap, `additional_conditions` |
+| **44** | `["DMER"]` | **Inactive** (`rule_evidence.eligible_directorates = "needs_official_verification"`) | `course_types`, `allowed_courses`, `PDF/35.pdf` discrepancies |
+| **45** | `["MCAER"]` | **Inactive** (`rule_evidence.eligible_directorates = "needs_official_verification"`) | `income_criteria`, `course_types`, `PDF/88.pdf` course scope |
+| **40** | *(none)* | **Untouched** | `rule_evidence.income_criteria = "needs_official_verification"`, missing GR in `13.pdf`, portal header contradiction |
+| **1–22, 30, 37, 39** | *(none)* | **Cross-directorate (untouched)** | Existing welfare & cross-directorate rules preserved |
+
+### Rule `6e` Fail-Safe Guarantees
+- **`needs_institution_info=True` (`UG-BSc`, `PG-MBA`, `PG-MSc`)** is checked **before** directorate disjointness: while `institution_authority_verified` is `False`, Rule `6e` records `"eligible_directorates"` in `unverified_conditions` (`needs_official_verification`) and never emits `fails_verified_rule` or `passes_verified_rules`.
+- **`confirmed` (`needs_institution_info=False`, 20 codes):** Disjoint → `fails_verified_rule`; matching → passes Rule `6e`.
+- **`generic_ambiguous` (8 codes):** Records `missing_student_info: ["course_code"]` (`needs_student_information`); never fails Rule `6e`.
+- **`multi_ambiguous` (6), `partial_portal_only` (7), `unverified` (4):** Never fail Rule `6e` and never auto-match (`needs_official_verification`). `unverified` does **not** add `course_code` to `missing_student_info`.
+- **Missing/legacy directorate metadata:** Fails safely to `needs_official_verification`.

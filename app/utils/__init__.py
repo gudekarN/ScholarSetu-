@@ -37,6 +37,7 @@ _ACTIVE_RULE_KEYS = {
     "eligible_classes",
     "eligible_streams",
     "course_streams",
+    "eligible_directorates",
     "applicant_types",
     "admission_types",
     "income_criteria",
@@ -352,6 +353,36 @@ def _evaluate_scheme(inputs, scholarship):
                 }
                 if _normalize_token(user_stream) not in allowed_streams:
                     _add_unique(failed_verified_rules, stream_key)
+
+    # 6e — Eligible directorates (fail-safe; needs_institution_info checked BEFORE disjointness)
+    scheme_dirs = elig.get("eligible_directorates")
+    if scheme_dirs and "eligible_directorates" not in unverified_keys:
+        allowed_dirs = {_normalize_token(d) for d in scheme_dirs if _normalize_token(d)}
+        ev_status = inputs.get("directorate_evidence_status")
+        course_dirs = tuple(inputs.get("course_directorates") or ())
+        norm_course_dirs = {_normalize_token(d) for d in course_dirs if _normalize_token(d)}
+        needs_inst = bool(inputs.get("directorate_needs_institution_info"))
+        has_validated_inst_authority = bool(inputs.get("institution_authority_verified"))
+
+        if ev_status == "confirmed":
+            # Never fail or pass institution-dependent courses from static metadata alone.
+            if needs_inst and not has_validated_inst_authority:
+                _add_unique(unverified_conditions, "eligible_directorates")
+                scheme_needs_verification = True
+            elif not norm_course_dirs:
+                _add_unique(unverified_conditions, "eligible_directorates")
+                scheme_needs_verification = True
+            elif norm_course_dirs.isdisjoint(allowed_dirs):
+                _add_unique(failed_verified_rules, "eligible_directorates")
+        elif ev_status == "generic_ambiguous":
+            _add_unique(missing_student_info, "course_code")
+        elif ev_status in {"multi_ambiguous", "partial_portal_only", "unverified"}:
+            _add_unique(unverified_conditions, "eligible_directorates")
+            scheme_needs_verification = True
+        else:
+            # Missing or unknown directorate metadata fails safely to verification.
+            _add_unique(unverified_conditions, "eligible_directorates")
+            scheme_needs_verification = True
 
     # 7 — Applicant Type ("Student" acts as wildcard — matches any applicant type)
     # Dependent status (is_dependent) is evaluated separately from Day Scholar / Hosteller residency.

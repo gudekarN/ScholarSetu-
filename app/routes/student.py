@@ -915,6 +915,20 @@ def check_eligibility_route():
     if course_code == "UG-Other-NonProf" and effective_stream == "Science":
         course_types = tuple(dict.fromkeys((*course_types, "Science")))
 
+    dir_meta = COURSE_DIRECTORATE_MAP.get(course_code)
+    if dir_meta:
+        course_directorates = dir_meta["directorates"]
+        directorate_evidence_status = dir_meta["evidence_status"]
+        directorate_needs_institution_info = dir_meta["needs_institution_info"]
+        directorate_needs_exact_course = dir_meta["needs_exact_course"]
+        directorate_additional_info_needed = dir_meta["additional_info_needed"]
+    else:
+        course_directorates = ()
+        directorate_evidence_status = None
+        directorate_needs_institution_info = False
+        directorate_needs_exact_course = False
+        directorate_additional_info_needed = ()
+
     inputs = {
         "domicile":              data.get("domicile"),
         "caste":                 data.get("caste"),
@@ -926,6 +940,13 @@ def check_eligibility_route():
         "course_type":           course_types[0] if course_types else None,
         "course_types":          course_types,
         "canonical_courses":     canonical_courses,
+        "course_directorates":   course_directorates,
+        "directorate_evidence_status": directorate_evidence_status,
+        "directorate_needs_institution_info": directorate_needs_institution_info,
+        "directorate_needs_exact_course": directorate_needs_exact_course,
+        "directorate_additional_info_needed": directorate_additional_info_needed,
+        # Strictly backend-derived: never accept from request payload, query params, or form data.
+        "institution_authority_verified": False,
         "current_class":         current_class,
         "stream":                effective_stream,
         "admission_type":        data.get("admission_type"),

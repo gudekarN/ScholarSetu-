@@ -2980,10 +2980,7 @@
         "notes": "",
         "unverified_conditions": [
             "non_professional_income_branch"
-        ],
-        "rule_evidence": {
-            "eligible_directorates": "needs_official_verification"
-        }
+        ]
     },
     {
         "scheme_id": 24,
@@ -3952,10 +3949,7 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": "",
-        "rule_evidence": {
-            "eligible_directorates": "needs_official_verification"
-        }
+        "notes": ""
     },
     {
         "scheme_id": 32,
@@ -5133,10 +5127,7 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/login/login",
         "updated_at": "2025",
-        "notes": "",
-        "rule_evidence": {
-            "eligible_directorates": "needs_official_verification"
-        }
+        "notes": ""
     },
     {
         "scheme_id": 42,
@@ -5372,8 +5363,7 @@
         "updated_at": "2025",
         "notes": "",
         "rule_evidence": {
-            "income_criteria": "needs_official_verification",
-            "eligible_directorates": "needs_official_verification"
+            "income_criteria": "needs_official_verification"
         }
     },
     {
