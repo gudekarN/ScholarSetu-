@@ -198,12 +198,6 @@ class EligibilityPhase2DirectorateMatcherTests(unittest.TestCase):
                 self.assertNotIn("eligible_directorates", res["failed_verified_rules"])
                 self.assertIn("eligible_directorates", res["unverified_conditions"])
 
-        # Scheme 43 preserves its existing income_criteria skip marker
-        self.assertEqual(
-            self.by_id[43].get("rule_evidence"),
-            {"income_criteria": "needs_official_verification"},
-        )
-
         # Scheme 40 is byte-for-byte identical to baseline 5c42946
         base_40 = next(s for s in self.baseline_5c42946 if s["scheme_id"] == 40)
         self.assertEqual(self.by_id[40], base_40)

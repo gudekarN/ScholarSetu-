@@ -754,3 +754,18 @@ The following audit findings are intentionally **not** modified in Phase 0:
 | Scheme ID & Name | Field(s) Modified | Before → After | Official Evidence | Effect |
 |---:|---|---|---|---|
 | **25.** Education Fee reimbursement for open category students affected due to SEBC and EWS reservation in medical and Dental colleges | `eligibility.max_gap_years_op` (alongside existing `max_gap_years: 2`) | Implicit `<= 2` → explicit `< 2` (`"lt"`) | MahaDBT 1.0 detail page (documented in Section 6, entry 25) and JSON `additional_conditions`: *"Applicant must not have academic gap of 2 or more years"* | `0` and `1` gap years pass the gap rule; `2` and `3` gap years fail `max_gap_years`; missing/blank gap years return `needs_student_information`. All other 44 schemes retain default inclusive `<=` gap-year behavior. |
+
+## 14. Phase 3B.3 — Scheme 43 Income Activation & Official Link Correction
+
+*Scope note: Updated Scheme **43** only in `app/static/data/scholarships.json`. Scheme **45**, matcher logic, frontend files, and orphan handling were not modified.*
+
+| Scheme ID & Name | Field(s) Modified | Before → After | Official Evidence |
+|---:|---|---|---|
+| **43.** Scholarship for students of minority communities pursuing Higher and Professional courses (DTE) | `eligibility.income_criteria`, `rule_evidence`, `official_link` | `income_criteria`: `{"max": 800000, "min": null}` (skipped) → `{"max": 800000, "min": null, "max_op": "lte"}` (**active**); removed `rule_evidence.income_criteria` (and now-empty `rule_evidence` object); `official_link`: DMER Scheme 44 URL (`...4252E`) → DTE Scheme 43 URL (`...EF10`) | • Live MahaDBT 1.0 DTE page (`...EF10`, heading *Part-I Technical Course (DTE)*, links `/PDF/26.pdf`), eligibility bullet `g)`: *"The Total Annual Income of Family / Guardian should not be more than 8 Lakhs."*<br>• `26.pdf` p. 7, cl. 4(इ) (GR `अविवि २०२०/प्र.क्र.५०/का-६`, 04 Oct 2022): *"वार्षिक उत्पन्न रु ८.०० लक्ष वा त्यापेक्षा कमी"* (*Rs. 8.00 lakh or less*).<br>• `26.pdf` pp. 26–27 (GR `अविवि-२०१८/प्र.क्र.१८३/का-६`, 03 Nov 2018): raised cap ₹6L → ₹8L (superseding 2011 ₹2.5L on p. 19 cl. क(10) and 2015 ₹6L on pp. 15–16).<br>• `26.pdf` pp. 1–4 (Corrigendum, 27 Mar 2023): leaves ₹8.00 lakh cap unchanged. |
+
+### Orphan (`अनाथ`) Provision — Documentation Exception Only
+- Per `26.pdf` p. 9, cl. 9(4), if a student's parents are deceased and submitting a parental income certificate is difficult, the institution verifies the other required documents and recommends the case to the competent authority for case-by-case eligibility certification.
+- **This is strictly a documentation/certificate-submission exception, NOT an income-limit exemption or higher-income branch.** No orphan exemption flag or form field is implemented in Phase 3B.3; leaving income blank safely yields `needs_student_information: ["income"]`.
+
+### Remaining Unresolved Conditions on Scheme 43
+- `Institute Level` admission option still absent from `#elig-admission`; non-CET clause (`26.pdf` p. 6 cl. 4(अ)), 2-child limit (`p. 2 cl. 4(ब)`), SSC passed in MH (`p. 7 cl. 5(ग)`), no concurrent scholarship (`cl. 5(क)`), no distance/part-time (`cl. 5(घ)`), and 50% attendance (`p. 10 cl. 8`) remain uncollected (`additional_conditions` keeps non-failing results at `needs_official_verification`).

@@ -215,7 +215,7 @@ class EligibilityPhase1IncomeTests(unittest.TestCase):
         self.assertIn("income_slabs", res["unverified_conditions"])
 
     def test_unresolved_income_schemes_never_filter_on_income(self):
-        for sid in (3, 13, 14, 18, 19, 20, 22, 28, 40, 42, 43, 45):
+        for sid in (3, 13, 14, 18, 19, 20, 22, 28, 40, 42, 45):
             with self.subTest(scheme_id=sid):
                 res = evaluate_eligibility_statuses(
                     {"income": 5000000}, [self.schemes[sid]]

@@ -174,7 +174,7 @@ class EligibilityPhase3B1AdmissionTypeTests(unittest.TestCase):
                 self.assertEqual(len(old_res), 45)
                 self.assertEqual(len(new_res), 45)
                 for o, n in zip(old_res, new_res):
-                    if o["scheme_id"] in (23, 24):
+                    if o["scheme_id"] in (23, 24, 43):
                         continue
                     with self.subTest(adm=adm, caste=caste, scheme_id=o["scheme_id"]):
                         self.assertEqual(n["match_status"], o["match_status"])
@@ -196,17 +196,13 @@ class EligibilityPhase3B2Scheme25GapTests(unittest.TestCase):
         )
 
     def test_only_scheme_25_max_gap_years_op_changed_vs_9a9e990(self):
-        changed_ids = []
-        for old, new in zip(self.baseline_9a9e990, self.schemes):
-            sid = old["scheme_id"]
-            if old != new:
-                changed_ids.append(sid)
-                self.assertEqual(new["eligibility"]["max_gap_years"], 2)
-                self.assertEqual(new["eligibility"]["max_gap_years_op"], "lt")
-                old_copy = json.loads(json.dumps(old))
-                old_copy["eligibility"]["max_gap_years_op"] = "lt"
-                self.assertEqual(new, old_copy)
-        self.assertEqual(changed_ids, [25])
+        old_s25 = next(s for s in self.baseline_9a9e990 if s["scheme_id"] == 25)
+        new_s25 = self.by_id[25]
+        self.assertEqual(new_s25["eligibility"]["max_gap_years"], 2)
+        self.assertEqual(new_s25["eligibility"]["max_gap_years_op"], "lt")
+        old_copy = json.loads(json.dumps(old_s25))
+        old_copy["eligibility"]["max_gap_years_op"] = "lt"
+        self.assertEqual(new_s25, old_copy)
 
     def test_scheme_25_strict_less_than_2_gap_years_boundary(self):
         s25 = self.by_id[25]
@@ -236,9 +232,101 @@ class EligibilityPhase3B2Scheme25GapTests(unittest.TestCase):
                 self.assertEqual(len(old_res), 45)
                 self.assertEqual(len(new_res), 45)
                 for o, n in zip(old_res, new_res):
-                    if o["scheme_id"] == 25:
+                    if o["scheme_id"] in (25, 43):
                         continue
                     with self.subTest(gap=gap, code=code, scheme_id=o["scheme_id"]):
+                        self.assertEqual(n["match_status"], o["match_status"])
+                        self.assertEqual(n["failed_verified_rules"], o["failed_verified_rules"])
+                        self.assertEqual(n["missing_student_info"], o["missing_student_info"])
+                        self.assertEqual(n["unverified_conditions"], o["unverified_conditions"])
+
+
+class EligibilityPhase3B3Scheme43Tests(unittest.TestCase):
+    EXPECTED_S43_URL = (
+        "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
+        "?str=E9DDFA703C38E51A2C489D8FEE1DE79D3D179EC97AB141825125A9561892EF10"
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls.schemes = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+        cls.by_id = {s["scheme_id"]: s for s in cls.schemes}
+        cls.baseline_3c76917 = json.loads(
+            subprocess.check_output(
+                ["git", "show", "3c76917:app/static/data/scholarships.json"],
+                cwd=str(ROOT),
+            ).decode("utf-8")
+        )
+
+    def test_only_scheme_43_intended_fields_changed_vs_3c76917(self):
+        changed_ids = []
+        for old, new in zip(self.baseline_3c76917, self.schemes):
+            sid = old["scheme_id"]
+            if old != new:
+                changed_ids.append(sid)
+                old_copy = json.loads(json.dumps(old))
+                old_copy["eligibility"]["income_criteria"] = {
+                    "max": 800000,
+                    "min": None,
+                    "max_op": "lte",
+                }
+                old_copy.pop("rule_evidence", None)
+                old_copy["official_link"] = self.EXPECTED_S43_URL
+                self.assertEqual(new, old_copy)
+        self.assertEqual(changed_ids, [43])
+
+        # Scheme 43 has no empty rule_evidence object and Scheme 45 is untouched
+        self.assertNotIn("rule_evidence", self.by_id[43])
+        old_s45 = next(s for s in self.baseline_3c76917 if s["scheme_id"] == 45)
+        self.assertEqual(self.by_id[45], old_s45)
+
+    def test_scheme_43_official_link_verified_and_differs_from_scheme_44(self):
+        s43_url = self.by_id[43]["official_link"]
+        s44_url = self.by_id[44]["official_link"]
+        self.assertEqual(s43_url, self.EXPECTED_S43_URL)
+        self.assertNotEqual(s43_url, s44_url)
+        self.assertNotIn("4252E", s43_url)
+
+    def test_scheme_43_income_boundaries_and_missing_income(self):
+        s43 = self.by_id[43]
+        for income, expected_status, should_fail, should_miss in (
+            (799999, MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION, False, False),
+            (800000, MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION, False, False),
+            (800001, MATCH_STATUS_FAILS_VERIFIED, True, False),
+            (None, MATCH_STATUS_NEEDS_STUDENT_INFO, False, True),
+        ):
+            with self.subTest(income=income):
+                res = evaluate_eligibility_statuses(
+                    _profile(
+                        code="UG-BE-BTech",
+                        religion="Muslim",
+                        admission_type="CAP",
+                        income=income,
+                    ),
+                    [s43],
+                )[0]
+                self.assertEqual(res["match_status"], expected_status)
+                self.assertEqual("income_criteria" in res["failed_verified_rules"], should_fail)
+                self.assertEqual("income" in res["missing_student_info"], should_miss)
+                self.assertNotIn("income_criteria", res["unverified_conditions"])
+
+    def test_all_other_44_schemes_match_3c76917_baseline(self):
+        for income in (799999, 800000, 800001, None):
+            for religion in ("Muslim", "Hindu"):
+                inp = _profile(
+                    code="UG-BE-BTech",
+                    religion=religion,
+                    admission_type="CAP",
+                    income=income,
+                )
+                old_res = evaluate_eligibility_statuses(inp, self.baseline_3c76917)
+                new_res = evaluate_eligibility_statuses(inp, self.schemes)
+                self.assertEqual(len(old_res), 45)
+                self.assertEqual(len(new_res), 45)
+                for o, n in zip(old_res, new_res):
+                    if o["scheme_id"] == 43:
+                        continue
+                    with self.subTest(income=income, religion=religion, scheme_id=o["scheme_id"]):
                         self.assertEqual(n["match_status"], o["match_status"])
                         self.assertEqual(n["failed_verified_rules"], o["failed_verified_rules"])
                         self.assertEqual(n["missing_student_info"], o["missing_student_info"])
