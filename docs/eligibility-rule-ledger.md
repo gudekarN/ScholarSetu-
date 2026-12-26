@@ -735,3 +735,14 @@ The following audit findings are intentionally **not** modified in Phase 0:
 - **`generic_ambiguous` (8 codes):** Records `missing_student_info: ["course_code"]` (`needs_student_information`); never fails Rule `6e`.
 - **`multi_ambiguous` (6), `partial_portal_only` (7), `unverified` (4):** Never fail Rule `6e` and never auto-match (`needs_official_verification`). `unverified` does **not** add `course_code` to `missing_student_info`.
 - **Missing/legacy directorate metadata:** Fails safely to `needs_official_verification`.
+
+## 12. Phase 3B.1 — Admission-Type Corrections (Schemes 23 and 24)
+
+*Scope note: Updated `eligibility.admission_types` from `["Regular"]` to `["CAP"]` on Schemes **23** and **24** only in `app/static/data/scholarships.json`. No matcher, route, frontend, or other scheme fields were modified.*
+
+| Scheme ID & Name | Field Modified | Before → After | Official Evidence | Other Admission-Related Fields Inspected (Unchanged) |
+|---:|---|---|---|---|
+| **23.** Dr Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojana (DTE) | `eligibility.admission_types` | `["Regular"]` → `["CAP"]` | `25.pdf` p. 3 (GR `पनियो-२०२३/प्र.क्र.१८६/तांशि-४`, 05 Jan 2024): CAP mandatory, excluding management/institute-level quota | `documents_required` includes `"CAP Related Document"` (consistent); `additional_conditions` notes `"CAP/DSE applicable for certain courses"` (prose only, DSE is also centralized/CAP under DTE); `seat_quota.cap_dependent` remains `false` (informational badge flag); stray `income_criteria.special_case.non_professional_courses_max: 100000` intentionally left unchanged for separate step |
+| **24.** Rajarshi Chhatrapati Shahu Maharaj Shikshan Shulkh Shishyavrutti Yojna (EBC) *(DTE)* | `eligibility.admission_types` | `["Regular"]` → `["CAP"]` | `24.pdf` p. 13, cl. 4 (GR `संकीर्ण-२०१७/प्र.क्र.३३२/तांशि-४`, 07 Oct 2017): CAP mandatory, excluding management/institute-level quota | `additional_conditions` states `"CAP admission mandatory"` and `documents_required` includes `"CAP Related Document"` (both now consistent); `seat_quota.cap_dependent` remains `false`; `eligible_directorates: ["DTE", "DOA"]` remains **inactive** via `rule_evidence.eligible_directorates = "needs_official_verification"` |
+
+*Note: Scheme **13** (`Tuition Fees and Examination Fees to VJNT Students`) was **not** modified.*
