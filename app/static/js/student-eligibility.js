@@ -975,14 +975,84 @@ function buildDocuments(docs) {
     </div>`;
 }
 
-// ── SECTION H — Apply button ──────────────────────────────────────────────────
+// ── SECTION H — Official scholarship link action ─────────────────────────────
 
-function buildApplyButton(link) {
-    if (!link) return '';
-    const arrowSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
-    return `<button onclick="showApplyComingSoon()" class="result-btn-primary" style="display:inline-flex; align-items:center; gap:6px; margin-top:4px; background:linear-gradient(135deg,#f97316,#ea580c); box-shadow:0 3px 10px rgba(234,88,12,.30); font-weight:700; border:none; cursor:pointer;">
-        Guide to Apply on MahaDBT → ${arrowSvg}
-    </button>`;
+const OFFICIAL_MAHADBT_HOST = 'mahadbt.maharashtra.gov.in';
+const BLOCKED_DIRECT_LINK_SCHEME_IDS = new Set([1]);
+const OFFICIAL_LINK_UNAVAILABLE_MSG = 'Official scheme link unavailable — check the MahaDBT portal manually.';
+const GENERIC_PORTAL_NOTE = 'Generic portal link — search for this scheme after signing in.';
+
+function classifyOfficialLink(link, schemeId) {
+    const unavailable = {
+        kind: 'unavailable',
+        url: null,
+        label: null,
+        note: OFFICIAL_LINK_UNAVAILABLE_MSG,
+    };
+
+    if (schemeId !== null && schemeId !== undefined && schemeId !== '') {
+        const numericId = Number(schemeId);
+        if (Number.isInteger(numericId) && BLOCKED_DIRECT_LINK_SCHEME_IDS.has(numericId)) {
+            return unavailable;
+        }
+    }
+
+    if (typeof link !== 'string') return unavailable;
+    const trimmed = link.trim();
+    if (!trimmed) return unavailable;
+
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch (_) {
+        return unavailable;
+    }
+
+    if (parsed.protocol !== 'https:') return unavailable;
+    if (parsed.hostname.toLowerCase() !== OFFICIAL_MAHADBT_HOST) return unavailable;
+    if (parsed.port || parsed.username || parsed.password) return unavailable;
+    if (parsed.hash || trimmed.includes('#')) return unavailable;
+
+    if (parsed.pathname === '/SchemeData/SchemeData') {
+        const paramKeys = [...parsed.searchParams.keys()];
+        if (paramKeys.length !== 1 || paramKeys[0] !== 'str') return unavailable;
+        const strParam = parsed.searchParams.get('str');
+        if (!strParam || !/^[A-Fa-f0-9]{64}$/.test(strParam)) return unavailable;
+        if (parsed.search !== `?str=${strParam}`) return unavailable;
+        return {
+            kind: 'direct',
+            url: parsed.href,
+            label: 'View Official Scheme Page',
+            note: '',
+        };
+    }
+
+    if (parsed.pathname === '/login/login') {
+        if (parsed.search || trimmed.includes('?')) return unavailable;
+        return {
+            kind: 'login',
+            url: parsed.href,
+            label: 'Open MahaDBT Portal',
+            note: GENERIC_PORTAL_NOTE,
+        };
+    }
+
+    return unavailable;
+}
+
+function buildApplyButton(link, schemeId) {
+    const info = classifyOfficialLink(link, schemeId);
+    if (info.kind === 'unavailable') {
+        return `<span class="official-link-note official-link-unavailable">${escHtml(info.note)}</span>`;
+    }
+
+    const arrowSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
+    const kindClass = info.kind === 'direct' ? 'official-link-direct' : 'official-link-login';
+    const noteHtml = info.note
+        ? `<span class="official-link-note">${escHtml(info.note)}</span>`
+        : '';
+
+    return `<a href="${escHtml(info.url)}" target="_blank" rel="noopener noreferrer" class="result-btn-primary official-link-btn ${kindClass}">${escHtml(info.label)} ${arrowSvg}</a>${noteHtml}`;
 }
 
 // ── Full card builder ─────────────────────────────────────────────────────────
@@ -1055,9 +1125,9 @@ function buildSchemeCard(scheme, schemeMap) {
         <!-- SECTION G: Documents -->
         ${buildDocuments(documents_required)}
 
-        <!-- SECTION H: Apply button -->
+        <!-- SECTION H: Official link action -->
         <div class="result-actions" style="margin-top:12px;">
-            ${buildApplyButton(official_link)}
+            ${buildApplyButton(official_link, scheme_id)}
         </div>
 
     </article>`;

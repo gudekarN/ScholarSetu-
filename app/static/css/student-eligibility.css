@@ -402,6 +402,16 @@
     box-shadow: 0 5px 16px rgba(255, 107, 0, .38);
 }
 
+.official-link-note {
+    font-size: 12px;
+    color: #4b5563;
+    line-height: 1.45;
+}
+
+.official-link-unavailable {
+    font-style: italic;
+}
+
 /* Docs modal */
 .docs-modal-box {
     max-width: 480px;

@@ -986,6 +986,219 @@ assert(!amberBadge.includes('#b45309'));
             f"Phase 3C.3 UI regression test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
+    def test_phase_3c4_safe_official_links_and_scheme_1_guard(self):
+        with open(SCHOLARSHIPS_JSON, "r", encoding="utf-8") as f:
+            scholarships = json.load(f)
+
+        s1 = next(s for s in scholarships if s["scheme_id"] == 1)
+        s7 = next(s for s in scholarships if s["scheme_id"] == 7)
+        s43 = next(s for s in scholarships if s["scheme_id"] == 43)
+
+        schemes_js = (ROOT / "app" / "static" / "js" / "student-schemes.js").read_text(encoding="utf-8")
+        dashboard_html = (ROOT / "app" / "templates" / "student_dashboard.html").read_text(encoding="utf-8")
+
+        # 18. Apply Guide modal and callers remain unchanged
+        self.assertIn("window.showApplyComingSoon = function ()", schemes_js)
+        self.assertIn("openModal('modal-apply-soon')", schemes_js)
+        self.assertIn('id="modal-apply-soon"', dashboard_html)
+        self.assertIn('onclick="showApplyComingSoon()"', schemes_js)
+        self.assertIn('onclick="showApplyComingSoon()"', dashboard_html)
+
+        payload = {
+            "s1": {"scheme_id": 1, "official_link": s1["official_link"]},
+            "s7": {"scheme_id": 7, "official_link": s7["official_link"]},
+            "s43": {"scheme_id": 43, "official_link": s43["official_link"]},
+            "all_schemes": [
+                {"scheme_id": s["scheme_id"], "official_link": s["official_link"]}
+                for s in scholarships
+            ],
+        }
+
+        script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+const elements = {};
+function getEl(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: { add() {}, remove() {} },
+      insertAdjacentHTML(pos, html) { this.innerHTML += html; },
+      scrollIntoView() {},
+      addEventListener() {},
+    };
+  }
+  return elements[id];
+}
+
+const sandbox = {
+  document: {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: getEl,
+    addEventListener() {},
+  },
+  window: { scrollTo() {} },
+  setTimeout: () => {},
+  URL,
+  console,
+};
+vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
+
+const UNAVAILABLE = 'Official scheme link unavailable — check the MahaDBT portal manually.';
+const GENERIC_NOTE = 'Generic portal link — search for this scheme after signing in.';
+
+// 1 & 16. Valid direct SchemeData URL (e.g. Scheme 43)
+const directHtml = sandbox.buildApplyButton(payload.s43.official_link, payload.s43.scheme_id);
+assert(directHtml.includes('<a '), 'Direct link must render an anchor');
+assert(directHtml.includes(`href="${payload.s43.official_link}"`));
+assert(directHtml.includes('target="_blank"'));
+assert(directHtml.includes('rel="noopener noreferrer"'));
+assert(directHtml.includes('View Official Scheme Page'));
+assert(!directHtml.includes('onclick='));
+assert(!directHtml.includes('window.open'));
+assert(!directHtml.includes(GENERIC_NOTE));
+
+// 2. Valid generic login URL
+const loginUrl = 'https://mahadbt.maharashtra.gov.in/login/login';
+const loginHtml = sandbox.buildApplyButton(loginUrl, 23);
+assert(loginHtml.includes('<a '));
+assert(loginHtml.includes(`href="${loginUrl}"`));
+assert(loginHtml.includes('target="_blank"'));
+assert(loginHtml.includes('rel="noopener noreferrer"'));
+assert(loginHtml.includes('Open MahaDBT Portal'));
+assert(loginHtml.includes(GENERIC_NOTE));
+assert(!loginHtml.includes('View Official Scheme Page'));
+assert(!loginHtml.includes('onclick='));
+
+// 3. Scheme 1 always shows unavailable fallback (even for direct or login URLs)
+for (const url of [payload.s1.official_link, loginUrl]) {
+  const s1Html = sandbox.buildApplyButton(url, 1);
+  assert(!s1Html.includes('<a '), `Scheme 1 must never render a link for ${url}`);
+  assert(s1Html.includes(UNAVAILABLE));
+  assert(!s1Html.includes('View Official Scheme Page'));
+}
+const s1CardHtml = sandbox.buildSchemeCard({
+  scheme_id: 1, name: 'GOI Post-Matric Scholarship', department: 'SJSA',
+  selection_type: 'standard', match_status: 'passes_verified_rules',
+  official_link: payload.s1.official_link, unverified_conditions: [],
+}, {});
+assert(!s1CardHtml.includes('<a '), 'Scheme 1 card must not render a clickable link');
+assert(s1CardHtml.includes(UNAVAILABLE));
+
+// 4. Scheme 7 remains unaffected
+const s7Html = sandbox.buildApplyButton(payload.s7.official_link, 7);
+assert(s7Html.includes('<a '));
+assert(s7Html.includes(`href="${payload.s7.official_link}"`));
+assert(s7Html.includes('Open MahaDBT Portal'));
+assert(s7Html.includes(GENERIC_NOTE));
+
+// 5–14. Missing, null, empty, whitespace, malformed, unsafe schemes, HTTP, bad host/path, missing str
+const invalidUrls = [
+  undefined,
+  null,
+  '',
+  '   ',
+  'not a url',
+  '/SchemeData/SchemeData?str=ABC',
+  'javascript:alert(1)',
+  'data:text/html,<script>alert(1)</script>',
+  'vbscript:msgbox(1)',
+  'file:///etc/passwd',
+  'http://mahadbt.maharashtra.gov.in/login/login',
+  'http://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=ABC',
+  'https://evil.example.com/SchemeData/SchemeData?str=ABC',
+  'https://mahadbt.maharashtra.gov.in.evil.com/login/login',
+  'https://user:pass@mahadbt.maharashtra.gov.in/login/login',
+  'https://mahadbt.maharashtra.gov.in:8443/login/login',
+  'https://mahadbt.maharashtra.gov.in/',
+  'https://mahadbt.maharashtra.gov.in/other/path',
+  'https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData',
+  'https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=',
+  'https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=%20%20',
+  // Strict 64-hex token, extra query parameter, and fragment rejections
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(63)}`,
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(65)}`,
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(63)}G`,
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(64)}&extra=1`,
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(64)}&str=${'B'.repeat(64)}`,
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(64)}#section`,
+  `https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=${'A'.repeat(64)}#`,
+  'https://mahadbt.maharashtra.gov.in/login/login?next=/dashboard',
+  'https://mahadbt.maharashtra.gov.in/login/login?',
+  'https://mahadbt.maharashtra.gov.in/login/login#top',
+  'https://mahadbt.maharashtra.gov.in/login/login#',
+];
+for (const bad of invalidUrls) {
+  const html = sandbox.buildApplyButton(bad, 43);
+  assert(!html.includes('<a '), `Must reject invalid/unsafe URL: ${String(bad)}`);
+  assert(!html.includes('href='), `Must not emit href for: ${String(bad)}`);
+  assert(html.includes(UNAVAILABLE), `Must show fallback for: ${String(bad)}`);
+}
+
+// 15. Attribute / HTML injection attempts are rejected
+const injUrl = 'https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=ABC" onclick="alert(1)"><script>x</script>';
+const injHtml = sandbox.buildApplyButton(injUrl, 43);
+assert(!injHtml.includes('<a '), 'Injection in str parameter must be rejected');
+assert(!injHtml.includes('onclick='), 'Must neutralize attribute breakout onclick=');
+assert(!injHtml.includes('<script>'), 'Must neutralize injected script tag');
+assert(injHtml.includes(UNAVAILABLE));
+
+const injLoginUrl = 'https://mahadbt.maharashtra.gov.in/login/login?next=" onclick="alert(1)"><script>x</script>';
+const injLoginHtml = sandbox.buildApplyButton(injLoginUrl, 23);
+assert(!injLoginHtml.includes('<a '), 'Login URL with query injection must be rejected');
+assert(!injLoginHtml.includes('onclick='), 'Must reject attribute breakout on login URL');
+assert(!injLoginHtml.includes('<script>'), 'Must reject script tag on login URL');
+assert(injLoginHtml.includes(UNAVAILABLE));
+
+// 16b. Verify all 45 real dataset records classify as expected (Scheme 1 blocked, 7 direct, 37 login)
+const directIds = [];
+const loginIds = [];
+const blockedIds = [];
+for (const s of payload.all_schemes) {
+  const info = sandbox.classifyOfficialLink(s.official_link, s.scheme_id);
+  if (info.kind === 'direct') directIds.push(s.scheme_id);
+  else if (info.kind === 'login') loginIds.push(s.scheme_id);
+  else blockedIds.push(s.scheme_id);
+}
+assert.deepStrictEqual(blockedIds, [1], 'Only Scheme 1 should be unavailable in current dataset');
+assert.deepStrictEqual(directIds, [2, 12, 16, 21, 42, 43, 45], 'All 7 valid direct dataset URLs must be preserved');
+assert.strictEqual(loginIds.length, 37, 'All 37 generic login dataset URLs must be preserved');
+assert(loginIds.includes(7), 'Scheme 7 must remain an active generic login link');
+
+// 17. All four eligibility status groups render link actions inside .result-actions without claiming eligibility
+for (const status of [
+  'passes_verified_rules',
+  'needs_student_information',
+  'needs_official_verification',
+  'fails_verified_rule',
+]) {
+  const card = sandbox.buildSchemeCard({
+    scheme_id: 43, name: 'Minority DTE', department: 'DTE',
+    selection_type: 'standard', match_status: status,
+    official_link: payload.s43.official_link, unverified_conditions: [],
+  }, {});
+  assert(card.includes('class="result-actions"'));
+  assert(card.includes('View Official Scheme Page'));
+  assert(card.includes('rel="noopener noreferrer"'));
+  assert(!card.includes('You are eligible'));
+}
+"""
+        proc = _run_js(script, payload)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Phase 3C.4 safe official link test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
