@@ -978,7 +978,7 @@ function buildDocuments(docs) {
 // ── SECTION H — Official scholarship link action ─────────────────────────────
 
 const OFFICIAL_MAHADBT_HOST = 'mahadbt.maharashtra.gov.in';
-const BLOCKED_DIRECT_LINK_SCHEME_IDS = new Set([1]);
+const BLOCKED_DIRECT_LINK_SCHEME_IDS = new Set();
 const OFFICIAL_LINK_UNAVAILABLE_MSG = 'Official scheme link unavailable — check the MahaDBT portal manually.';
 const GENERIC_PORTAL_NOTE = 'Generic portal link — search for this scheme after signing in.';
 

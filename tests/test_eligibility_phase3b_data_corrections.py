@@ -327,6 +327,10 @@ class EligibilityPhase3B3Scheme43Tests(unittest.TestCase):
 
 
 class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
+    EXPECTED_S1_URL = (
+        "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
+        "?str=E9DDFA703C38E51ACE99921E698B1EE85995B38445F14746E1B0DD7E66FFF88B"
+    )
     EXPECTED_S45_URL = (
         "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
         "?str=E9DDFA703C38E51A14D02B3B9D1B4C86EFDF20E447AB42D8B9E7FDA684F6DF59"
@@ -350,15 +354,19 @@ class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
             if old != new:
                 changed_ids.append(sid)
                 old_copy = json.loads(json.dumps(old))
-                old_copy["eligibility"]["income_criteria"] = {
-                    "max": 800000,
-                    "min": None,
-                    "max_op": "lte",
-                }
-                old_copy["rule_evidence"].pop("income_criteria", None)
-                old_copy["official_link"] = self.EXPECTED_S45_URL
+                if sid == 1:
+                    # Phase 3C.4 Step B independently verified Scheme 1's official_link correction.
+                    old_copy["official_link"] = self.EXPECTED_S1_URL
+                else:
+                    old_copy["eligibility"]["income_criteria"] = {
+                        "max": 800000,
+                        "min": None,
+                        "max_op": "lte",
+                    }
+                    old_copy["rule_evidence"].pop("income_criteria", None)
+                    old_copy["official_link"] = self.EXPECTED_S45_URL
                 self.assertEqual(new, old_copy)
-        self.assertEqual(changed_ids, [45])
+        self.assertEqual(changed_ids, [1, 45])
 
         # Scheme 43 remains completely unchanged vs. 96b1faf
         old_s43 = next(s for s in self.baseline_96b1faf if s["scheme_id"] == 43)

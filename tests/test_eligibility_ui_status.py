@@ -994,6 +994,14 @@ assert(!amberBadge.includes('#b45309'));
         s7 = next(s for s in scholarships if s["scheme_id"] == 7)
         s43 = next(s for s in scholarships if s["scheme_id"] == 43)
 
+        expected_s1_url = (
+            "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
+            "?str=E9DDFA703C38E51ACE99921E698B1EE85995B38445F14746E1B0DD7E66FFF88B"
+        )
+        self.assertEqual(s1["official_link"], expected_s1_url)
+        self.assertNotIn("E5F7772", s1["official_link"])
+        self.assertEqual(s7["official_link"], "https://mahadbt.maharashtra.gov.in/login/login")
+
         schemes_js = (ROOT / "app" / "static" / "js" / "student-schemes.js").read_text(encoding="utf-8")
         dashboard_html = (ROOT / "app" / "templates" / "student_dashboard.html").read_text(encoding="utf-8")
 
@@ -1079,20 +1087,25 @@ assert(loginHtml.includes(GENERIC_NOTE));
 assert(!loginHtml.includes('View Official Scheme Page'));
 assert(!loginHtml.includes('onclick='));
 
-// 3. Scheme 1 always shows unavailable fallback (even for direct or login URLs)
-for (const url of [payload.s1.official_link, loginUrl]) {
-  const s1Html = sandbox.buildApplyButton(url, 1);
-  assert(!s1Html.includes('<a '), `Scheme 1 must never render a link for ${url}`);
-  assert(s1Html.includes(UNAVAILABLE));
-  assert(!s1Html.includes('View Official Scheme Page'));
-}
+// 3. Scheme 1 now uses its verified SC/Neo-Buddhist direct SchemeData URL
+const s1Info = sandbox.classifyOfficialLink(payload.s1.official_link, 1);
+assert.strictEqual(s1Info.kind, 'direct', 'Scheme 1 must be classified as direct');
+assert.strictEqual(s1Info.url, payload.s1.official_link, 'Scheme 1 URL must match verified URL');
+const s1Html = sandbox.buildApplyButton(payload.s1.official_link, 1);
+assert(s1Html.includes('<a '), 'Scheme 1 must render a direct link anchor');
+assert(s1Html.includes(`href="${payload.s1.official_link}"`));
+assert(s1Html.includes('target="_blank"'));
+assert(s1Html.includes('rel="noopener noreferrer"'));
+assert(s1Html.includes('View Official Scheme Page'));
+assert(!s1Html.includes(UNAVAILABLE), 'Scheme 1 must no longer show unavailable fallback');
+assert(!s1Html.includes(GENERIC_NOTE));
 const s1CardHtml = sandbox.buildSchemeCard({
   scheme_id: 1, name: 'GOI Post-Matric Scholarship', department: 'SJSA',
   selection_type: 'standard', match_status: 'passes_verified_rules',
   official_link: payload.s1.official_link, unverified_conditions: [],
 }, {});
-assert(!s1CardHtml.includes('<a '), 'Scheme 1 card must not render a clickable link');
-assert(s1CardHtml.includes(UNAVAILABLE));
+assert(s1CardHtml.includes('View Official Scheme Page'));
+assert(!s1CardHtml.includes(UNAVAILABLE));
 
 // 4. Scheme 7 remains unaffected
 const s7Html = sandbox.buildApplyButton(payload.s7.official_link, 7);
@@ -1159,7 +1172,7 @@ assert(!injLoginHtml.includes('onclick='), 'Must reject attribute breakout on lo
 assert(!injLoginHtml.includes('<script>'), 'Must reject script tag on login URL');
 assert(injLoginHtml.includes(UNAVAILABLE));
 
-// 16b. Verify all 45 real dataset records classify as expected (Scheme 1 blocked, 7 direct, 37 login)
+// 16b. Verify all 45 real dataset records classify as expected (0 blocked, 8 direct, 37 login)
 const directIds = [];
 const loginIds = [];
 const blockedIds = [];
@@ -1169,8 +1182,8 @@ for (const s of payload.all_schemes) {
   else if (info.kind === 'login') loginIds.push(s.scheme_id);
   else blockedIds.push(s.scheme_id);
 }
-assert.deepStrictEqual(blockedIds, [1], 'Only Scheme 1 should be unavailable in current dataset');
-assert.deepStrictEqual(directIds, [2, 12, 16, 21, 42, 43, 45], 'All 7 valid direct dataset URLs must be preserved');
+assert.deepStrictEqual(blockedIds, [], 'No scheme should be blocked in current dataset');
+assert.deepStrictEqual(directIds, [1, 2, 12, 16, 21, 42, 43, 45], 'All 8 verified direct dataset URLs must be active');
 assert.strictEqual(loginIds.length, 37, 'All 37 generic login dataset URLs must be preserved');
 assert(loginIds.includes(7), 'Scheme 7 must remain an active generic login link');
 
