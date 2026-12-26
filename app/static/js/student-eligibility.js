@@ -555,6 +555,197 @@ function buildBadge(selectionType, matchStatus, matchStatusLabel) {
     }
 }
 
+function formatMissingStudentInfo(key) {
+    const labels = {
+        domicile: 'Maharashtra domicile status',
+        caste: 'Caste / social category',
+        religion: 'Religion',
+        gender: 'Gender',
+        course_level: 'Course level (from selected course)',
+        course_code: 'Exact course selection',
+        course_type: 'Course type (from selected course)',
+        current_class: 'Current class (e.g., 11th / 12th)',
+        stream: 'Current course stream',
+        applicant_type: 'Applicant type (Day Scholar / Hosteller)',
+        is_dependent: 'Dependent status (e.g., Ex-Servicemen dependent)',
+        admission_type: 'Admission process (Regular / CAP)',
+        admission_exam_type: 'Entrance / merit admission basis (CET / NEET / Merit)',
+        income: 'Annual family income (in ₹)',
+        ssc_status: 'SSC Pass / Fail status',
+        disability: 'Disability status (Yes / No)',
+        disability_percentage: 'Disability percentage',
+        employment_status: 'Employment status',
+        ssc_percentage: 'SSC percentage',
+        hsc_percentage: 'HSC percentage',
+        graduation_percentage: 'Graduation percentage',
+        percentage: 'Previous year percentage',
+        graduation_stream: 'Graduation stream',
+        hsc_math_percentage: 'HSC Mathematics percentage',
+        hsc_physics_percentage: 'HSC Physics percentage',
+        gap_years: 'Gap years',
+    };
+    const cleaned = String(key == null ? '' : key).trim();
+    if (cleaned && Object.prototype.hasOwnProperty.call(labels, cleaned)) {
+        return labels[cleaned];
+    }
+    if (!cleaned) {
+        return 'Additional information required (requires verification)';
+    }
+    return `Additional information required: ${cleaned.replace(/_/g, ' ')} (requires verification)`;
+}
+
+function buildMissingStudentInfo(fields) {
+    if (!Array.isArray(fields) || fields.length === 0) return '';
+    const uniqueFields = [];
+    const seen = new Set();
+    fields.forEach(item => {
+        if (typeof item !== 'string') return;
+        const cleaned = item.trim();
+        if (!cleaned || seen.has(cleaned)) return;
+        seen.add(cleaned);
+        uniqueFields.push(cleaned);
+    });
+    if (uniqueFields.length === 0) return '';
+    const items = uniqueFields
+        .map(f => `<li style="font-size:12.5px; margin-bottom:2px; color:#1e3a8a;">${escHtml(formatMissingStudentInfo(f))}</li>`)
+        .join('');
+    return `<div class="missing-info-block" style="margin:10px 0; padding:10px 12px; background:rgba(59,130,246,.08); border:1.5px solid rgba(59,130,246,.3); border-left:4px solid #3b82f6; border-radius:8px;">
+        <div style="font-size:11.5px; font-weight:700; color:#1d4ed8; text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px;">ℹ️ Missing Student Information (update form to check)</div>
+        <ul style="margin:0; padding-left:18px;">${items}</ul>
+    </div>`;
+}
+
+function formatFailedRule(key) {
+    const labels = {
+        domicile: 'Domicile does not meet the scheme requirement',
+        caste_categories: 'Caste / social category is not eligible',
+        religion: 'Religion does not meet the scheme requirement',
+        gender: 'Gender does not meet the scheme requirement',
+        course_levels: 'Selected course level is not eligible',
+        specific_courses: 'Selected exact course is not in the scheme\'s listed courses',
+        allowed_courses: 'Selected course is not in the scheme\'s allowed course list',
+        course_types: 'Selected course type is not eligible',
+        class_levels: 'Selected class does not match eligible class levels',
+        eligible_classes: 'Selected class is not eligible',
+        eligible_streams: 'Selected stream is not eligible',
+        course_streams: 'Selected course stream is not eligible',
+        eligible_directorates: 'Course directorate does not match the scheme\'s governing directorate',
+        applicant_types: 'Applicant / dependent status does not meet the scheme requirement',
+        admission_types: 'Admission process or entrance/merit basis does not meet the scheme requirement',
+        income_criteria: 'Annual family income is outside the verified limit',
+        income_slabs: 'Income and SSC status do not match any verified income slab',
+        disability_required: 'Scheme requires an eligible disability status',
+        minimum_disability_percentage: 'Disability percentage is below the verified minimum',
+        employment_required: 'Employment status does not meet the scheme requirement',
+        min_previous_percentage: 'Previous qualifying exam percentage is below the verified minimum',
+        min_percentage_by_stream: 'Graduation percentage does not meet the required threshold for the selected graduation stream',
+        subject_min_percentages: 'Required subject percentage threshold was not met',
+        max_gap_years: 'Gap years exceed the scheme\'s verified limit',
+    };
+    const cleaned = String(key == null ? '' : key).trim();
+    if (cleaned && Object.prototype.hasOwnProperty.call(labels, cleaned)) {
+        return labels[cleaned];
+    }
+    if (!cleaned) {
+        return 'Verified rule did not match (explanation requires manual verification)';
+    }
+    return `Verified rule "${cleaned.replace(/_/g, ' ')}" did not match (explanation requires manual verification)`;
+}
+
+function buildFailedVerifiedRules(rules) {
+    if (!Array.isArray(rules) || rules.length === 0) return '';
+    const uniqueRules = [];
+    const seen = new Set();
+    rules.forEach(item => {
+        if (typeof item !== 'string') return;
+        const cleaned = item.trim();
+        if (!cleaned || seen.has(cleaned)) return;
+        seen.add(cleaned);
+        uniqueRules.push(cleaned);
+    });
+    if (uniqueRules.length === 0) return '';
+    const items = uniqueRules
+        .map(r => `<li style="font-size:12.5px; margin-bottom:2px; color:#7f1d1d;">${escHtml(formatFailedRule(r))}</li>`)
+        .join('');
+    return `<div class="failed-rules-block" style="margin:10px 0; padding:10px 12px; background:rgba(220,38,38,.07); border:1.5px solid rgba(220,38,38,.28); border-left:4px solid #dc2626; border-radius:8px;">
+        <div style="font-size:11.5px; font-weight:700; color:#991b1b; text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px;">❌ Verified Rules Not Met</div>
+        <ul style="margin:0; padding-left:18px;">${items}</ul>
+    </div>`;
+}
+
+function formatIncomeBound(amount, op, boundType) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
+        return '';
+    }
+    const formattedAmount = `₹${amount.toLocaleString('en-IN')}`;
+    const rawOp = op == null ? '' : String(op).trim().toLowerCase();
+
+    if (boundType === 'min') {
+        const effectiveOp = rawOp || 'gte';
+        if (effectiveOp === 'gt') return `Above ${formattedAmount}`;
+        if (effectiveOp === 'gte') return `${formattedAmount} or more`;
+        return '';
+    }
+    if (boundType === 'max') {
+        const effectiveOp = rawOp || 'lte';
+        if (effectiveOp === 'lt') return `Below ${formattedAmount}`;
+        if (effectiveOp === 'lte') return `Up to ${formattedAmount}`;
+        return '';
+    }
+    return '';
+}
+
+function buildMatchedIncomeSlab(slab) {
+    if (!slab || typeof slab !== 'object' || Array.isArray(slab)) return '';
+
+    const hasMin = slab.min !== null && slab.min !== undefined;
+    const hasMax = slab.max !== null && slab.max !== undefined;
+    const minPart = hasMin ? formatIncomeBound(slab.min, slab.min_op, 'min') : '';
+    const maxPart = hasMax ? formatIncomeBound(slab.max, slab.max_op, 'max') : '';
+    const hasInvalidBound = (hasMin && !minPart) || (hasMax && !maxPart);
+
+    let rangeText = '';
+    if (!hasInvalidBound) {
+        if (minPart && maxPart) {
+            rangeText = `${minPart} and ${maxPart.charAt(0).toLowerCase()}${maxPart.slice(1)}`;
+        } else if (minPart) {
+            rangeText = minPart;
+        } else if (maxPart) {
+            rangeText = maxPart;
+        }
+    }
+
+    const rawCondition = typeof slab.condition === 'string' ? slab.condition.trim() : '';
+    const rawSsc = typeof slab.ssc_status === 'string' ? slab.ssc_status.trim() : '';
+    const sscLabel = rawSsc ? (/^ssc\b/i.test(rawSsc) ? rawSsc : `SSC ${rawSsc}`) : '';
+    const normCond = rawCondition.toLowerCase().replace(/\s+/g, ' ');
+    const normSsc = sscLabel.toLowerCase().replace(/\s+/g, ' ');
+    const showSeparateSsc = Boolean(rawCondition && sscLabel && normCond !== normSsc);
+    const conditionText = rawCondition || sscLabel;
+    const benefitText = typeof slab.benefit === 'string' ? slab.benefit.trim() : '';
+
+    if (!rangeText && !conditionText && !showSeparateSsc && !benefitText) return '';
+
+    const rows = [];
+    if (conditionText) {
+        rows.push(`<div style="font-size:12.5px; margin-bottom:2px; color:#064e3b;"><strong>Condition:</strong> ${escHtml(conditionText)}</div>`);
+    }
+    if (showSeparateSsc) {
+        rows.push(`<div style="font-size:12.5px; margin-bottom:2px; color:#064e3b;"><strong>SSC status:</strong> ${escHtml(sscLabel)}</div>`);
+    }
+    if (rangeText) {
+        rows.push(`<div style="font-size:12.5px; margin-bottom:2px; color:#064e3b;"><strong>Income range:</strong> ${escHtml(rangeText)}</div>`);
+    }
+    if (benefitText) {
+        rows.push(`<div style="font-size:12.5px; color:#064e3b;"><strong>Slab benefit:</strong> ${escHtml(benefitText)}</div>`);
+    }
+
+    return `<div class="matched-income-slab-block" style="margin:10px 0; padding:10px 12px; background:rgba(16,185,129,.08); border:1.5px solid rgba(16,185,129,.3); border-left:4px solid #10b981; border-radius:8px;">
+        <div style="font-size:11.5px; font-weight:700; color:#065f46; text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px;">Matched Income Slab</div>
+        ${rows.join('')}
+    </div>`;
+}
+
 function formatUnverifiedCondition(key) {
     const labels = {
         additional_conditions: 'Additional official conditions',
@@ -565,10 +756,16 @@ function formatUnverifiedCondition(key) {
         eligible_streams: 'Eligible stream',
         eligible_classes: 'Eligible class',
         class_levels: 'Class level',
+        course_levels: 'Eligible course level / track (needs official verification)',
+        course_types: 'Eligible course category / type (needs official verification)',
+        eligible_directorates: 'Governing directorate / institution authority (needs official verification)',
         allowed_courses: 'Allowed course list',
         specific_courses: 'Specific course requirement',
         previous_exam: 'Previous qualifying exam',
+        min_previous_percentage: 'Minimum previous exam percentage (needs official verification)',
         min_percentage_by_stream: 'Stream-specific minimum percentage',
+        subject_min_percentages: 'Subject-wise minimum percentage (needs official verification)',
+        hsc_stream: 'HSC qualifying stream (collected for reference, not independently verified)',
         percentage_rules: 'Percentage rules',
         family_constraints: 'Family / child limit',
         renewal_conditions: 'Renewal conditions',
@@ -580,11 +777,17 @@ function formatUnverifiedCondition(key) {
         non_professional_income_branch: 'Conditional non-professional income branch (needs official verification)',
         nationality: 'Nationality requirement',
     };
-    const cleaned = String(key || '').trim();
-    if (labels[cleaned]) return labels[cleaned];
-    return cleaned
+    const cleaned = String(key == null ? '' : key).trim();
+    if (cleaned && Object.prototype.hasOwnProperty.call(labels, cleaned)) {
+        return labels[cleaned];
+    }
+    if (!cleaned) {
+        return 'Additional condition (requires official verification)';
+    }
+    const humanized = cleaned
         .replace(/_/g, ' ')
         .replace(/\b\w/g, l => l.toUpperCase());
+    return `${humanized} (requires official verification)`;
 }
 
 function buildUnverifiedConditions(conditions) {
@@ -787,6 +990,7 @@ function buildSchemeCard(scheme, schemeMap) {
     const {
         scheme_id, name, department, category_label, selection_type,
         match_status, match_status_label, unverified_conditions,
+        failed_verified_rules, missing_student_info, matched_income_slab,
         benefits, seat_quota, additional_conditions,
         dependent_on, documents_required, official_link,
     } = scheme;
@@ -828,6 +1032,15 @@ function buildSchemeCard(scheme, schemeMap) {
         <div class="result-dept" style="margin-bottom:4px; font-size:12.5px; color:#8a7560; font-weight:500;">
             🏛️ ${escHtml(department)}
         </div>
+
+        <!-- SECTION B2: Verified rejection reasons -->
+        ${buildFailedVerifiedRules(failed_verified_rules)}
+
+        <!-- SECTION B3: Missing student information -->
+        ${buildMissingStudentInfo(missing_student_info)}
+
+        <!-- SECTION B4: Matched income slab -->
+        ${buildMatchedIncomeSlab(matched_income_slab)}
 
         <!-- SECTION C: Benefits -->
         ${buildBenefitsSummary(benefits)}

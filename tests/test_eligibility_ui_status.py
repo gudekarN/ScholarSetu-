@@ -540,6 +540,254 @@ for (const status of Object.keys(payload.expected_counts)) {
             f"Mismatched summary regression test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
+    def test_phase_3c2_missing_info_failed_rules_income_slabs_and_unverified_labels(self):
+        script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const elements = {};
+function getEl(id) {
+  if (!elements[id]) {
+    elements[id] = {
+      id,
+      value: '',
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: { add() {}, remove() {} },
+      insertAdjacentHTML(pos, html) { this.innerHTML += html; },
+      scrollIntoView() {},
+      addEventListener() {},
+    };
+  }
+  return elements[id];
+}
+
+const sandbox = {
+  document: {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: getEl,
+    addEventListener() {},
+  },
+  window: { scrollTo() {} },
+  setTimeout: () => {},
+  console,
+};
+vm.runInNewContext(src, sandbox, { filename: 'student-eligibility.js' });
+
+// 1. Multiple missing fields with human-readable labels and deduplication
+const missingHtml = sandbox.buildMissingStudentInfo([
+  'income', 'ssc_status', 'disability_percentage', 'is_dependent',
+  'admission_exam_type', 'hsc_math_percentage', 'hsc_physics_percentage',
+  'income', '  ', null,
+]);
+assert(missingHtml.includes('missing-info-block'));
+assert(missingHtml.includes('Annual family income (in ₹)'));
+assert(missingHtml.includes('SSC Pass / Fail status'));
+assert(missingHtml.includes('Disability percentage'));
+assert(missingHtml.includes('Dependent status'));
+assert(missingHtml.includes('Entrance / merit admission basis (CET / NEET / Merit)'));
+assert(missingHtml.includes('HSC Mathematics percentage'));
+assert(missingHtml.includes('HSC Physics percentage'));
+assert.strictEqual(
+  (missingHtml.match(/Annual family income \(in ₹\)/g) || []).length,
+  1,
+  'Duplicate missing fields must be deduplicated'
+);
+assert(!missingHtml.includes('You are eligible'));
+
+// 2. Multiple verified rejection reasons without invented thresholds
+const failedHtml = sandbox.buildFailedVerifiedRules([
+  'admission_types', 'max_gap_years', 'eligible_directorates',
+  'income_criteria', 'min_percentage_by_stream', 'admission_types',
+]);
+assert(failedHtml.includes('failed-rules-block'));
+assert(failedHtml.includes('Admission process or entrance/merit basis does not meet the scheme requirement'));
+assert(failedHtml.includes("Gap years exceed the scheme&#39;s verified limit") || failedHtml.includes("Gap years exceed the scheme's verified limit"));
+assert(failedHtml.includes("Course directorate does not match the scheme's governing directorate"));
+assert(failedHtml.includes('Annual family income is outside the verified limit'));
+assert(failedHtml.includes('Graduation percentage does not meet the required threshold for the selected graduation stream'));
+assert(!failedHtml.includes('2 years'));
+assert(!failedHtml.includes('₹8,00,000'));
+assert(!failedHtml.includes('You are eligible'));
+
+// 3. Card containing both failed rules and missing info displays both in order
+const combinedCard = sandbox.buildSchemeCard({
+  scheme_id: 26,
+  name: 'Medical Hostel Scheme',
+  department: 'DMER',
+  selection_type: 'standard',
+  match_status: 'fails_verified_rule',
+  match_status_label: 'Fails a verified rule',
+  failed_verified_rules: ['income_criteria'],
+  missing_student_info: ['gap_years', 'course_code'],
+  unverified_conditions: ['special_categories'],
+  matched_income_slab: null,
+}, {});
+const idxFail = combinedCard.indexOf('failed-rules-block');
+const idxMiss = combinedCard.indexOf('missing-info-block');
+const idxUnv = combinedCard.indexOf('unverified-conditions-block');
+assert(idxFail > 0 && idxMiss > idxFail && idxUnv > idxMiss, 'Expected order: failed -> missing -> unverified');
+assert(combinedCard.includes('Gap years'));
+assert(combinedCard.includes('Exact course selection'));
+assert(!combinedCard.includes('matched-income-slab-block'));
+assert(!combinedCard.includes('You are eligible'));
+
+// 4. All three actual income slab configurations (Schemes 6 & 11)
+const slab1 = sandbox.buildMatchedIncomeSlab({
+  min: null, min_op: null, max: 250000, max_op: 'lte',
+  ssc_status: 'Pass', condition: 'SSC Pass',
+  benefit: 'As per Government Of India Post-Matric Scholarship',
+});
+assert(slab1.includes('matched-income-slab-block'));
+assert(slab1.includes('SSC Pass'));
+assert(slab1.includes('Up to ₹2,50,000'));
+assert(slab1.includes('As per Government Of India Post-Matric Scholarship'));
+
+const slab2 = sandbox.buildMatchedIncomeSlab({
+  min: 250000, min_op: 'gt', max: 800000, max_op: 'lte',
+  ssc_status: 'Pass', condition: 'SSC Pass',
+  benefit: '100% Course Fee Reimbursement',
+});
+assert(slab2.includes('Above ₹2,50,000 and up to ₹8,00,000'), `Got: ${slab2}`);
+assert(!slab2.includes('₹2,50,000 or more'), 'Strict gt must not say or more');
+assert(slab2.includes('100% Course Fee Reimbursement'));
+
+const slab3 = sandbox.buildMatchedIncomeSlab({
+  min: null, min_op: null, max: 800000, max_op: 'lte',
+  ssc_status: 'Fail', condition: 'SSC Fail',
+  benefit: '100% Course Fee Reimbursement',
+});
+assert(slab3.includes('SSC Fail'));
+assert(slab3.includes('Up to ₹8,00,000'));
+assert(slab3.includes('100% Course Fee Reimbursement'));
+
+// 5. Explicit gt / gte / lt / lte formatting
+assert.strictEqual(sandbox.formatIncomeBound(250000, 'gt', 'min'), 'Above ₹2,50,000');
+assert.strictEqual(sandbox.formatIncomeBound(250000, 'gte', 'min'), '₹2,50,000 or more');
+assert.strictEqual(sandbox.formatIncomeBound(250000, null, 'min'), '₹2,50,000 or more');
+assert.strictEqual(sandbox.formatIncomeBound(800000, 'lt', 'max'), 'Below ₹8,00,000');
+assert.strictEqual(sandbox.formatIncomeBound(800000, 'lte', 'max'), 'Up to ₹8,00,000');
+assert.strictEqual(sandbox.formatIncomeBound(800000, null, 'max'), 'Up to ₹8,00,000');
+assert.strictEqual(sandbox.formatIncomeBound(800000, 'gt', 'max'), '');
+assert.strictEqual(sandbox.formatIncomeBound(-100, 'lte', 'max'), '');
+assert.strictEqual(sandbox.formatIncomeBound('250000', 'lte', 'max'), '');
+
+// 6. Null, empty and invalid income slabs render nothing
+for (const bad of [null, undefined, {}, [], 'invalid', 123, { min: 'bad', max: -1 }]) {
+  assert.strictEqual(sandbox.buildMatchedIncomeSlab(bad), '', `Expected empty for ${JSON.stringify(bad)}`);
+}
+
+// 6b. Invalid bound paired with valid bound omits the entire income-range row (no partial range)
+const badMinGoodMax = sandbox.buildMatchedIncomeSlab({
+  min: 'invalid', min_op: 'gt', max: 800000, max_op: 'lte',
+  condition: 'SSC Pass', ssc_status: 'Pass',
+  benefit: '100% Course Fee Reimbursement',
+});
+assert(!badMinGoodMax.includes('Income range:'), 'Must omit entire income-range row when lower bound is invalid');
+assert(!badMinGoodMax.includes('₹8,00,000'), 'Must not display partial upper bound');
+assert(badMinGoodMax.includes('SSC Pass'));
+assert(badMinGoodMax.includes('100% Course Fee Reimbursement'));
+
+const goodMinBadMaxOp = sandbox.buildMatchedIncomeSlab({
+  min: 250000, min_op: 'gt', max: 800000, max_op: 'gt',
+  condition: 'SSC Pass', ssc_status: 'Pass',
+  benefit: '100% Course Fee Reimbursement',
+});
+assert(!goodMinBadMaxOp.includes('Income range:'), 'Must omit entire income-range row when upper operator is invalid');
+assert(!goodMinBadMaxOp.includes('₹2,50,000'), 'Must not display partial lower bound');
+
+// 6c. Equivalent condition and ssc_status do not duplicate; conflicting values both stay visible
+const sameCondSsc = sandbox.buildMatchedIncomeSlab({
+  min: null, max: 250000, max_op: 'lte',
+  condition: 'SSC Pass', ssc_status: 'Pass',
+});
+assert.strictEqual((sameCondSsc.match(/SSC Pass/g) || []).length, 1, 'Equivalent condition/ssc_status must not duplicate');
+assert(!sameCondSsc.includes('SSC status:'));
+
+const conflictingCondSsc = sandbox.buildMatchedIncomeSlab({
+  min: null, max: 250000, max_op: 'lte',
+  condition: 'SSC Pass', ssc_status: 'Fail',
+});
+assert(conflictingCondSsc.includes('<strong>Condition:</strong> SSC Pass'), 'Conflicting condition must remain visible');
+assert(conflictingCondSsc.includes('<strong>SSC status:</strong> SSC Fail'), 'Conflicting ssc_status must remain visible');
+
+const distinctCondSsc = sandbox.buildMatchedIncomeSlab({
+  min: null, max: 250000, max_op: 'lte',
+  condition: 'Special renewal case', ssc_status: '<script>Fail</script>',
+});
+assert(distinctCondSsc.includes('Special renewal case'));
+assert(distinctCondSsc.includes('&lt;script&gt;Fail&lt;/script&gt;'));
+assert(!distinctCondSsc.includes('<script>'));
+
+// 7. All six newly supported unverified condition keys
+const expectedUnverified = {
+  eligible_directorates: 'Governing directorate / institution authority (needs official verification)',
+  subject_min_percentages: 'Subject-wise minimum percentage (needs official verification)',
+  hsc_stream: 'HSC qualifying stream (collected for reference, not independently verified)',
+  course_levels: 'Eligible course level / track (needs official verification)',
+  course_types: 'Eligible course category / type (needs official verification)',
+  min_previous_percentage: 'Minimum previous exam percentage (needs official verification)',
+};
+for (const [k, label] of Object.entries(expectedUnverified)) {
+  assert.strictEqual(sandbox.formatUnverifiedCondition(k), label, `Wrong label for ${k}`);
+}
+
+// 8. Unknown rule-key fallbacks & prototype key safety
+assert(sandbox.formatMissingStudentInfo('future_field_xyz').includes('requires verification'));
+assert(sandbox.formatFailedRule('future_rule_xyz').includes('requires manual verification'));
+assert(sandbox.formatUnverifiedCondition('future_cond_xyz').includes('requires official verification'));
+assert(sandbox.formatUnverifiedCondition('toString').includes('requires official verification'));
+assert(sandbox.formatFailedRule('constructor').includes('requires manual verification'));
+assert(sandbox.formatMissingStudentInfo('hasOwnProperty').includes('requires verification'));
+
+// 9. HTML / XSS escaping for dynamic values
+const xssMissing = sandbox.buildMissingStudentInfo(['<script>alert(1)</script>']);
+assert(!xssMissing.includes('<script>'));
+assert(xssMissing.includes('&lt;script&gt;'));
+
+const xssFailed = sandbox.buildFailedVerifiedRules(['<img src=x onerror=alert(1)>']);
+assert(!xssFailed.includes('<img'));
+assert(xssFailed.includes('&lt;img'));
+
+const xssSlab = sandbox.buildMatchedIncomeSlab({
+  min: null, max: 250000, max_op: 'lte',
+  condition: '<b>SSC Pass</b>',
+  benefit: '<script>evil()</script>',
+});
+assert(!xssSlab.includes('<script>'));
+assert(!xssSlab.includes('<b>SSC Pass</b>'));
+assert(xssSlab.includes('&lt;script&gt;evil()&lt;/script&gt;'));
+
+// 10. Older / unexpected API fields handled safely without errors
+const legacyCard = sandbox.buildSchemeCard({
+  scheme_id: 77,
+  name: 'Legacy Scheme',
+  department: 'DHE',
+  selection_type: 'standard',
+  match_status: 'passes_verified_rules',
+  match_status_label: 'Passes verified rules',
+}, {});
+assert(legacyCard.includes('Legacy Scheme'));
+assert(!legacyCard.includes('missing-info-block'));
+assert(!legacyCard.includes('failed-rules-block'));
+assert(!legacyCard.includes('matched-income-slab-block'));
+assert(!legacyCard.includes('You are eligible'));
+assert.strictEqual(sandbox.buildMissingStudentInfo('not-an-array'), '');
+assert.strictEqual(sandbox.buildFailedVerifiedRules({ bad: true }), '');
+assert.strictEqual(sandbox.buildMissingStudentInfo(null), '');
+assert.strictEqual(sandbox.buildFailedVerifiedRules(undefined), '');
+"""
+        proc = _run_js(script)
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Phase 3C.2 UI contract test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
