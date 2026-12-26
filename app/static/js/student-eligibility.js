@@ -196,18 +196,41 @@ async function runEligibilityCheck(e) {
     const isDependentVal = dependentRaw === 'yes' ? true : (dependentRaw === 'no' ? false : null);
     const admissionExamVal = specialVis.admissionExamType ? (val('elig-admission-exam').trim() || null) : null;
 
-    // Percentage — exact number input, null if blank
-    const percentRaw = val('elig-percent').trim();
-    const percentVal = percentRaw === '' ? null : parseFloat(percentRaw);
+    // Previous year percentage — validate optional 0–100 finite number, null if blank
+    const { value: percentVal, error: percentError } = parseOptionalPercentageInput(
+        'elig-percent', 'Previous year percentage'
+    );
+    if (percentError) {
+        const btn = document.getElementById('elig-submit-btn');
+        if (btn) { btn.style.animation = 'none'; btn.offsetHeight; btn.style.animation = 'shake .4s ease'; }
+        document.getElementById('elig-percent')?.focus();
+        showEligToast(percentError);
+        return;
+    }
 
-    // Gap years
-    const gapMap = { 'none': 0, '1': 1, '2plus': 2 };
-    const gapInt = gapMap[val('elig-gap')] ?? 0;
+    // Gap years — null if blank (never silently default to 0); 3plus maps to 3 (> all current max_gap_years <= 2)
+    const gapMap = { 'none': 0, '1': 1, '2': 2, '3plus': 3 };
+    const gapRaw = val('elig-gap');
+    const gapInt = Object.prototype.hasOwnProperty.call(gapMap, gapRaw) ? gapMap[gapRaw] : null;
 
-    // Disability + exact percentage
-    const disabilityYes = (val('elig-disability') === 'yes');
-    const disPctRaw = val('elig-disability-percent').trim();
-    const disPct = disabilityYes ? (disPctRaw === '' ? 40 : parseFloat(disPctRaw)) : 0;
+    // Disability + exact percentage — never silently default blank percentage to 40
+    const disabilityRaw = val('elig-disability').trim();
+    const disabilityYes = (disabilityRaw === 'yes');
+    const disabilityVal = disabilityYes ? true : (disabilityRaw === 'no' ? false : null);
+    let disPct = disabilityYes ? null : (disabilityVal === false ? 0 : null);
+    if (disabilityYes) {
+        const { value: parsedDisPct, error: disPctError } = parseOptionalPercentageInput(
+            'elig-disability-percent', 'Disability percentage'
+        );
+        if (disPctError) {
+            const btn = document.getElementById('elig-submit-btn');
+            if (btn) { btn.style.animation = 'none'; btn.offsetHeight; btn.style.animation = 'shake .4s ease'; }
+            document.getElementById('elig-disability-percent')?.focus();
+            showEligToast(disPctError);
+            return;
+        }
+        disPct = parsedDisPct;
+    }
 
     const payload = {
         domicile:               val('elig-domicile') === 'mh' ? 'Maharashtra' : 'Outside Maharashtra',
@@ -234,7 +257,7 @@ async function runEligibilityCheck(e) {
         gap_years:              gapInt,
         applicant_type:         val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
         is_dependent:           isDependentVal,
-        disability:             disabilityYes,
+        disability:             disabilityVal,
         disability_percentage:  disPct,
     };
 

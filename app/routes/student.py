@@ -338,6 +338,84 @@ def _parse_optional_bool(raw_value, field_label):
     return None, f"{field_label} must be Yes or No."
 
 
+def _parse_optional_gap_years(raw_value):
+    """Parse optional non-negative whole-number gap years. Blank/missing returns (None, None)."""
+    if raw_value is None:
+        return None, None
+    if isinstance(raw_value, bool):
+        return None, "Gap years must be a non-negative whole number."
+    if isinstance(raw_value, str):
+        stripped = raw_value.strip()
+        if not stripped:
+            return None, None
+        if not re.fullmatch(r'\d+', stripped):
+            return None, "Gap years must be a non-negative whole number."
+        value = int(stripped)
+    elif isinstance(raw_value, int):
+        value = raw_value
+    elif isinstance(raw_value, float):
+        if not math.isfinite(raw_value) or not raw_value.is_integer():
+            return None, "Gap years must be a non-negative whole number."
+        value = int(raw_value)
+    else:
+        return None, "Gap years must be a non-negative whole number."
+
+    if value < 0:
+        return None, "Gap years must be a non-negative whole number."
+    return value, None
+
+
+_ALLOWED_DOMICILES = {
+    "maharashtra": "Maharashtra",
+    "outside maharashtra": "Outside Maharashtra",
+}
+
+_ALLOWED_CASTES = {
+    "sc": "SC",
+    "st": "ST",
+    "obc": "OBC",
+    "vjnt": "VJNT",
+    "sbc": "SBC",
+    "sebc": "SEBC",
+    "ews": "EWS",
+    "open": "Open",
+}
+
+_ALLOWED_RELIGIONS = {
+    "hindu": "Hindu",
+    "muslim": "Muslim",
+    "christian": "Christian",
+    "buddhist": "Buddhist",
+    "jain": "Jain",
+    "sikh": "Sikh",
+    "parsi": "Parsi",
+    "jew": "Jew",
+    "other": "Other",
+}
+
+_ALLOWED_GENDERS = {
+    "male": "Male",
+    "female": "Female",
+    "other": "Other",
+}
+
+_ALLOWED_ADMISSION_TYPES = {
+    "regular": "Regular",
+    "cap": "CAP",
+}
+
+_ALLOWED_APPLICANT_TYPES = {
+    "day scholar": "Day Scholar",
+    "dayscholar": "Day Scholar",
+    "hosteller": "Hosteller",
+}
+
+_ALLOWED_EMPLOYMENT_STATUSES = {
+    "unemployed": "Unemployed",
+    "parttime": "PartTime",
+    "fulltime": "FullTime",
+}
+
 _ALLOWED_ADMISSION_EXAM_TYPES = {
     "cet": "CET",
     "neet": "NEET",
@@ -350,6 +428,13 @@ _ALLOWED_CLASSES = {
     "11": "11th",
     "12th": "12th",
     "12": "12th",
+}
+
+_ALLOWED_HSC_STREAMS = {
+    "science": "Science",
+    "arts": "Arts",
+    "commerce": "Commerce",
+    "other": "Other",
 }
 
 _ALLOWED_STREAMS = {
@@ -830,7 +915,80 @@ def check_eligibility_route():
     if session.get('role') != 'student':
         return jsonify({"success": False, "message": "Unauthorized"}), 403
 
-    data = request.get_json(silent=True) or {}
+    raw_json = request.get_json(silent=True)
+    if raw_json is None:
+        data = {}
+    elif isinstance(raw_json, dict):
+        data = raw_json
+    else:
+        return jsonify({"success": False, "message": "Request body must be a JSON object."}), 400
+
+    domicile, domicile_error = _parse_optional_choice(
+        data.get("domicile"), _ALLOWED_DOMICILES, "Domicile", "Maharashtra, Outside Maharashtra"
+    )
+    if domicile_error:
+        return jsonify({"success": False, "message": domicile_error}), 400
+
+    caste, caste_error = _parse_optional_choice(
+        data.get("caste"), _ALLOWED_CASTES, "Caste category", "SC, ST, OBC, VJNT, SBC, SEBC, EWS, Open"
+    )
+    if caste_error:
+        return jsonify({"success": False, "message": caste_error}), 400
+
+    religion, religion_error = _parse_optional_choice(
+        data.get("religion"), _ALLOWED_RELIGIONS, "Religion",
+        "Hindu, Muslim, Christian, Buddhist, Jain, Sikh, Parsi, Jew, Other",
+    )
+    if religion_error:
+        return jsonify({"success": False, "message": religion_error}), 400
+
+    gender, gender_error = _parse_optional_choice(
+        data.get("gender"), _ALLOWED_GENDERS, "Gender", "Male, Female, Other"
+    )
+    if gender_error:
+        return jsonify({"success": False, "message": gender_error}), 400
+
+    admission_type, admission_type_error = _parse_optional_choice(
+        data.get("admission_type"), _ALLOWED_ADMISSION_TYPES, "Admission type", "Regular, CAP"
+    )
+    if admission_type_error:
+        return jsonify({"success": False, "message": admission_type_error}), 400
+
+    applicant_type, applicant_type_error = _parse_optional_choice(
+        data.get("applicant_type"), _ALLOWED_APPLICANT_TYPES, "Applicant type", "Day Scholar, Hosteller"
+    )
+    if applicant_type_error:
+        return jsonify({"success": False, "message": applicant_type_error}), 400
+
+    employment_status, employment_error = _parse_optional_choice(
+        data.get("employment_status"), _ALLOWED_EMPLOYMENT_STATUSES,
+        "Employment status", "Unemployed, PartTime, FullTime",
+    )
+    if employment_error:
+        return jsonify({"success": False, "message": employment_error}), 400
+
+    disability, disability_error = _parse_optional_bool(
+        data.get("disability"), "Disability status"
+    )
+    if disability_error:
+        return jsonify({"success": False, "message": disability_error}), 400
+
+    disability_percentage, dis_pct_error = _parse_optional_percentage(
+        data.get("disability_percentage"), "Disability percentage"
+    )
+    if dis_pct_error:
+        return jsonify({"success": False, "message": dis_pct_error}), 400
+
+    percentage, percentage_error = _parse_optional_percentage(
+        data.get("percentage"), "Previous year percentage"
+    )
+    if percentage_error:
+        return jsonify({"success": False, "message": percentage_error}), 400
+
+    gap_years, gap_error = _parse_optional_gap_years(data.get("gap_years"))
+    if gap_error:
+        return jsonify({"success": False, "message": gap_error}), 400
+
     income_value, income_error = _parse_exact_income(data.get("income"))
     if income_error:
         return jsonify({"success": False, "message": income_error}), 400
@@ -857,7 +1015,7 @@ def check_eligibility_route():
         return jsonify({"success": False, "message": stream_error}), 400
 
     hsc_stream, hsc_stream_error = _parse_optional_choice(
-        data.get("hsc_stream"), _ALLOWED_STREAMS, "HSC stream", stream_display
+        data.get("hsc_stream"), _ALLOWED_HSC_STREAMS, "HSC stream", "Science, Arts, Commerce, Other"
     )
     if hsc_stream_error:
         return jsonify({"success": False, "message": hsc_stream_error}), 400
@@ -930,9 +1088,9 @@ def check_eligibility_route():
         directorate_additional_info_needed = ()
 
     inputs = {
-        "domicile":              data.get("domicile"),
-        "caste":                 data.get("caste"),
-        "religion":              data.get("religion"),
+        "domicile":              domicile,
+        "caste":                 caste,
+        "religion":              religion,
         "income":                income_value,
         "ssc_status":            ssc_status,
         "course_code":           course_code,
@@ -949,10 +1107,10 @@ def check_eligibility_route():
         "institution_authority_verified": False,
         "current_class":         current_class,
         "stream":                effective_stream,
-        "admission_type":        data.get("admission_type"),
+        "admission_type":        admission_type,
         "admission_exam_type":   admission_exam_type,
         "year":                  year_value,
-        "percentage":            data.get("percentage"),
+        "percentage":            percentage,
         "ssc_percentage":        parsed_percentages["ssc_percentage"],
         "hsc_percentage":        parsed_percentages["hsc_percentage"],
         "hsc_stream":            hsc_stream,
@@ -960,13 +1118,13 @@ def check_eligibility_route():
         "hsc_physics_percentage": parsed_percentages["hsc_physics_percentage"],
         "graduation_stream":     graduation_stream,
         "graduation_percentage": parsed_percentages["graduation_percentage"],
-        "gap_years":             data.get("gap_years"),
-        "applicant_type":        data.get("applicant_type"),
+        "gap_years":             gap_years,
+        "applicant_type":        applicant_type,
         "is_dependent":          is_dependent,
-        "disability":            data.get("disability"),
-        "disability_percentage": data.get("disability_percentage", 0),
-        "gender":                data.get("gender"),
-        "employment_status":     data.get("employment_status")
+        "disability":            disability,
+        "disability_percentage": disability_percentage,
+        "gender":                gender,
+        "employment_status":     employment_status
     }
 
     json_path = os.path.join(
