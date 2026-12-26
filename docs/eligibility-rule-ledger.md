@@ -545,7 +545,7 @@ Active matcher checks listed below reflect the **existing** helper in `app/utils
 ### 41. Rajarshi Chhatrapati Shahu Maharaj Shikshan Shulkh Shishyavrutti Scheme
 
 - **Department:** Directorate of Higher Education | **Selection type:** `standard`
-- **MahaDBT 1.0 Detail Page:** [https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AAA86467549C6E0CFFDFD61E992C8610ED352EC9DEF886C9CD](https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AAA86467549C6E0CFFDFD61E992C8610ED352EC9DEF886C9CD)
+- **MahaDBT 1.0 Detail Page:** [https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AA86467549C6E0CFFDFD61E992C8610ED352EC9DEF886C9CD](https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AA86467549C6E0CFFDFD61E992C8610ED352EC9DEF886C9CD)
 - **Linked GR PDF:** [12.pdf](https://mahadbt.maharashtra.gov.in/PDF/12.pdf)
 - **Stored `official_link` status:** `GENERIC_LOGIN`
 - **Audit Evidence Status:** **Medium** — Medium; detail page readable; large linked Marathi GR needs bilingual review

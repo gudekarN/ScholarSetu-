@@ -23,6 +23,47 @@ from app.utils import (
 
 DATA_PATH = ROOT / "app" / "static" / "data" / "scholarships.json"
 
+# Phase 3C.5 independently verified MahaDBT 1.0 direct SchemeData URLs replacing generic login URLs.
+PHASE_3C5_VERIFIED_URLS = {
+    3:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A178A7905AEC2C82CFA6A7ADA9024B0C242EEB3AA7065D22A",
+    4:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51ADF0B5B3136AAAD4C06BEFD7079D45EBAADC7F5BA9DCAA1F3",
+    5:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51ABCC44582035F06CB9B6B2704869FE16E9E8F561A36261D4D",
+    6:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A018CC49F7EDF7669263658A643602B20E9A001B39A682B16",
+    7:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A668ED132B54E2162E54C475F826D85C79DA948301E5F7772",
+    8:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AE7C10C1B9446574716EB93196C4CB29808753F77C61BEF29",
+    9:  "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A903EC510F2DCBF009D17A0AB763F0C2343B13AF0AB323366",
+    10: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A150D8D3BD5BBF9E579F0BA8D2D926043D82C17776CB73469",
+    11: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A1CE86EBA1BA63DA13D68304CE1D46C55A5B53B49580C2589",
+    13: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AAC3D52BF09BB773555F3C82D946AC992C39B99CA73982F62",
+    14: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51ADF6AE1F1FBCD6E5590683EDAFF0DF60958CB2C07261F364B",
+    15: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A91E82A5FCFBAAB0483ADB704B47ED161F43EE2545EC67678",
+    17: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51ABD801C85A5E1070827B2230746448BA9CCB9B577565F338F",
+    18: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A19A7691F3B40AD4EE0F3DDA5DE324AC54819922BB3D36B63",
+    19: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A1D7F9196D9D63BED796B8715593324631CD0734AB93952ED",
+    20: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A6BF9C803E998CF7698D365C08C21682615495BBF3667A9D0",
+    22: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A861D18FEEFAC4F5F6568CABC51F37B2D8E783259DE953673",
+    23: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A3D30C2CB15631E4E31F4E2AFF5E4258B33E89887D583052E",
+    24: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A7F4D327BDEB7125DE0BA4AE1C51180C272281017EBEF6F7C",
+    25: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A4B35AA6BF0E14F175519B3FFB55DBFB0420845CFD04D6FA5",
+    26: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A154AF155ACB2A8B2FDDAB7A49A24E2B13EFE22C60B340852",
+    27: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A85D4A975C5D5142BC657258E23D57FBDAD7167545F0B41EF",
+    28: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A8813422C6527A70BC8F386DEBD6292C54D5D3E063C32F598",
+    29: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AE6CC3420B0C53DCEB5F351B3D2A9E2CDC4ABAD8058B38786",
+    30: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A7909EC2FB46546FC0ADC6852AEB8D3556C79D437D47E3A55",
+    31: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A1655B141877065672B6A562E1EC5891E6D5A884AC6702F5D",
+    32: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AED33CA69606C0CC2EF25388FB8EC7046E5E9B1E993657CEB",
+    33: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AE50D4D8851DF49C43E0ED43F316413C64DC359D08045E4DB",
+    34: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A63C8EB5C6B8591A03ACAAA73B08A2E9A0140E826A54AE104",
+    35: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A9D67A04BA966CE9B96F78E67437811F5BC8073C49AE8C141",
+    36: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AF8D6D26D8FA7FEBA8680F51C3601BE8CE372CCCB64746C38",
+    37: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A0C88CA9F14E2BAB30E38CD07F22F76EE9DCCA97D78964A4C",
+    38: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AAB02274CF2CA0B03BE063BF30732AFD192E705F070148D56",
+    39: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A081772910D526AF0EDDF60A95235BCA1E7C80233A30F725A",
+    40: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A1FA3AA7E67D54CF402FD88D88C64949C41EC3238C8545A71",
+    41: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51AA86467549C6E0CFFDFD61E992C8610ED352EC9DEF886C9CD",
+    44: "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A3DED9E25855FB26766A86AA048E5C167661433728284252E",
+}
+
 
 def _profile(code="UG-BE-BTech", admission_type="CAP", **overrides):
     level, types, canon, derived = COURSE_MAP[code]
@@ -100,8 +141,10 @@ class EligibilityPhase3B1AdmissionTypeTests(unittest.TestCase):
             new = self.by_id[sid]
             self.assertEqual(new["eligibility"]["admission_types"], ["CAP"])
             # Confirm NO other field changed inside Schemes 23 and 24 vs. d1b35ee
+            # (other than the Phase 3C.5 verified official_link replacement)
             old_copy = json.loads(json.dumps(old))
             old_copy["eligibility"]["admission_types"] = ["CAP"]
+            old_copy["official_link"] = PHASE_3C5_VERIFIED_URLS[sid]
             self.assertEqual(new, old_copy)
 
         # Scheme 24 directorate metadata remains inactive
@@ -202,6 +245,8 @@ class EligibilityPhase3B2Scheme25GapTests(unittest.TestCase):
         self.assertEqual(new_s25["eligibility"]["max_gap_years_op"], "lt")
         old_copy = json.loads(json.dumps(old_s25))
         old_copy["eligibility"]["max_gap_years_op"] = "lt"
+        # Phase 3C.5 verified official_link replacement
+        old_copy["official_link"] = PHASE_3C5_VERIFIED_URLS[25]
         self.assertEqual(new_s25, old_copy)
 
     def test_scheme_25_strict_less_than_2_gap_years_boundary(self):
@@ -357,6 +402,9 @@ class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
                 if sid == 1:
                     # Phase 3C.4 Step B independently verified Scheme 1's official_link correction.
                     old_copy["official_link"] = self.EXPECTED_S1_URL
+                elif sid in PHASE_3C5_VERIFIED_URLS:
+                    # Phase 3C.5 independently verified official_link replacement only.
+                    old_copy["official_link"] = PHASE_3C5_VERIFIED_URLS[sid]
                 else:
                     old_copy["eligibility"]["income_criteria"] = {
                         "max": 800000,
@@ -366,7 +414,8 @@ class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
                     old_copy["rule_evidence"].pop("income_criteria", None)
                     old_copy["official_link"] = self.EXPECTED_S45_URL
                 self.assertEqual(new, old_copy)
-        self.assertEqual(changed_ids, [1, 45])
+        expected_changed = sorted({1, 45} | set(PHASE_3C5_VERIFIED_URLS.keys()))
+        self.assertEqual(changed_ids, expected_changed)
 
         # Scheme 43 remains completely unchanged vs. 96b1faf
         old_s43 = next(s for s in self.baseline_96b1faf if s["scheme_id"] == 43)

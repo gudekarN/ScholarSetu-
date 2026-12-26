@@ -198,9 +198,14 @@ class EligibilityPhase2DirectorateMatcherTests(unittest.TestCase):
                 self.assertNotIn("eligible_directorates", res["failed_verified_rules"])
                 self.assertIn("eligible_directorates", res["unverified_conditions"])
 
-        # Scheme 40 is byte-for-byte identical to baseline 5c42946
+        # Scheme 40 matches baseline 5c42946 except for its Phase 3C.5 verified official_link replacement
         base_40 = next(s for s in self.baseline_5c42946 if s["scheme_id"] == 40)
-        self.assertEqual(self.by_id[40], base_40)
+        expected_40 = json.loads(json.dumps(base_40))
+        expected_40["official_link"] = (
+            "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
+            "?str=E9DDFA703C38E51A1FA3AA7E67D54CF402FD88D88C64949C41EC3238C8545A71"
+        )
+        self.assertEqual(self.by_id[40], expected_40)
 
     def test_client_supplied_institution_authority_verified_is_ignored(self):
         client = self._client()

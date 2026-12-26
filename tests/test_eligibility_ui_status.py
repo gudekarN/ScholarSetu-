@@ -998,9 +998,26 @@ assert(!amberBadge.includes('#b45309'));
             "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
             "?str=E9DDFA703C38E51ACE99921E698B1EE85995B38445F14746E1B0DD7E66FFF88B"
         )
+        expected_s7_url = (
+            "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
+            "?str=E9DDFA703C38E51A668ED132B54E2162E54C475F826D85C79DA948301E5F7772"
+        )
         self.assertEqual(s1["official_link"], expected_s1_url)
         self.assertNotIn("E5F7772", s1["official_link"])
-        self.assertEqual(s7["official_link"], "https://mahadbt.maharashtra.gov.in/login/login")
+        self.assertEqual(s7["official_link"], expected_s7_url)
+        self.assertNotEqual(s1["official_link"], s7["official_link"])
+        # Scheme 29 (Junior) and Scheme 39 (Senior) remain distinct
+        s29 = next(s for s in scholarships if s["scheme_id"] == 29)
+        s39 = next(s for s in scholarships if s["scheme_id"] == 39)
+        self.assertNotEqual(s29["official_link"], s39["official_link"])
+        # Scheme 41 uses corrected 64-char live sidebar URL
+        s41 = next(s for s in scholarships if s["scheme_id"] == 41)
+        self.assertEqual(
+            s41["official_link"],
+            "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData"
+            "?str=E9DDFA703C38E51AA86467549C6E0CFFDFD61E992C8610ED352EC9DEF886C9CD",
+        )
+        self.assertNotIn("AAA8646", s41["official_link"])
 
         schemes_js = (ROOT / "app" / "static" / "js" / "student-schemes.js").read_text(encoding="utf-8")
         dashboard_html = (ROOT / "app" / "templates" / "student_dashboard.html").read_text(encoding="utf-8")
@@ -1107,12 +1124,16 @@ const s1CardHtml = sandbox.buildSchemeCard({
 assert(s1CardHtml.includes('View Official Scheme Page'));
 assert(!s1CardHtml.includes(UNAVAILABLE));
 
-// 4. Scheme 7 remains unaffected
+// 4. Scheme 7 now uses its verified ST direct SchemeData URL (formerly misdirected to Scheme 1)
+const s7Info = sandbox.classifyOfficialLink(payload.s7.official_link, 7);
+assert.strictEqual(s7Info.kind, 'direct', 'Scheme 7 must be classified as direct');
 const s7Html = sandbox.buildApplyButton(payload.s7.official_link, 7);
 assert(s7Html.includes('<a '));
 assert(s7Html.includes(`href="${payload.s7.official_link}"`));
-assert(s7Html.includes('Open MahaDBT Portal'));
-assert(s7Html.includes(GENERIC_NOTE));
+assert(s7Html.includes('target="_blank"'));
+assert(s7Html.includes('rel="noopener noreferrer"'));
+assert(s7Html.includes('View Official Scheme Page'));
+assert(!s7Html.includes(GENERIC_NOTE));
 
 // 5–14. Missing, null, empty, whitespace, malformed, unsafe schemes, HTTP, bad host/path, missing str
 const invalidUrls = [
@@ -1172,7 +1193,7 @@ assert(!injLoginHtml.includes('onclick='), 'Must reject attribute breakout on lo
 assert(!injLoginHtml.includes('<script>'), 'Must reject script tag on login URL');
 assert(injLoginHtml.includes(UNAVAILABLE));
 
-// 16b. Verify all 45 real dataset records classify as expected (0 blocked, 8 direct, 37 login)
+// 16b. Verify all 45 real dataset records classify as expected (45 direct, 0 login, 0 unavailable)
 const directIds = [];
 const loginIds = [];
 const blockedIds = [];
@@ -1182,10 +1203,18 @@ for (const s of payload.all_schemes) {
   else if (info.kind === 'login') loginIds.push(s.scheme_id);
   else blockedIds.push(s.scheme_id);
 }
-assert.deepStrictEqual(blockedIds, [], 'No scheme should be blocked in current dataset');
-assert.deepStrictEqual(directIds, [1, 2, 12, 16, 21, 42, 43, 45], 'All 8 verified direct dataset URLs must be active');
-assert.strictEqual(loginIds.length, 37, 'All 37 generic login dataset URLs must be preserved');
-assert(loginIds.includes(7), 'Scheme 7 must remain an active generic login link');
+assert.deepStrictEqual(blockedIds, [], 'No scheme should be unavailable/blocked in current dataset');
+assert.deepStrictEqual(loginIds, [], 'No generic login links should remain in current dataset');
+assert.deepStrictEqual(
+  directIds.sort((a, b) => a - b),
+  Array.from({ length: 45 }, (_, i) => i + 1),
+  'All 45 schemes must classify as direct official SchemeData URLs'
+);
+assert.strictEqual(
+  new Set(payload.all_schemes.map(s => s.official_link)).size,
+  45,
+  'All 45 direct URLs must be unique'
+);
 
 // 17. All four eligibility status groups render link actions inside .result-actions without claiming eligibility
 for (const status of [
