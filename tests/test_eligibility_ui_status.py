@@ -1241,6 +1241,46 @@ for (const status of [
             f"Phase 3C.4 safe official link test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
+    def test_phase_4a1_sc_label_clarification_preserves_sc_value_and_matching(self):
+        dashboard_html = (ROOT / "app" / "templates" / "student_dashboard.html").read_text(encoding="utf-8")
+        self.assertIn(
+            '<option value="SC">SC (Neo-Buddhist inclusion depends on scheme rules)</option>',
+            dashboard_html,
+        )
+        self.assertNotIn('<option value="Neo-Buddhist">', dashboard_html)
+
+        with open(SCHOLARSHIPS_JSON, "r", encoding="utf-8") as f:
+            scholarships = json.load(f)
+
+        targets = [s for s in scholarships if s["scheme_id"] in (1, 2, 3, 4, 6)]
+        self.assertEqual(sorted(s["scheme_id"] for s in targets), [1, 2, 3, 4, 6])
+
+        results = evaluate_eligibility_statuses(
+            {
+                "domicile": "Maharashtra",
+                "caste": "SC",
+                "religion": "Buddhist",
+                "gender": "Male",
+                "income": 150000,
+                "ssc_status": "Pass",
+                "course_code": "UG-BE-BTech",
+                "course_level": "UG",
+                "course_type": "Professional",
+                "course_types": ["Professional", "Technical"],
+                "stream": "Engineering",
+                "admission_type": "CAP",
+                "applicant_type": "Hosteller",
+                "current_class": "11th",
+                "ssc_percentage": 80,
+            },
+            targets,
+        )
+        by_id = {r["scheme_id"]: r for r in results}
+        for sid in (1, 2, 3, 4, 6):
+            with self.subTest(scheme_id=sid):
+                self.assertNotIn("caste_categories", by_id[sid]["failed_verified_rules"])
+                self.assertNotIn("caste", by_id[sid]["missing_student_info"])
+
 
 if __name__ == "__main__":
     unittest.main()
