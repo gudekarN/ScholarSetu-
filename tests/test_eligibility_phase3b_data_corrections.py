@@ -110,6 +110,32 @@ def _profile(code="UG-BE-BTech", admission_type="CAP", **overrides):
     return data
 
 
+S37_BASELINE_UNVERIFIED = ["special_condition", "additional_conditions"]
+S37_CURRENT_UNVERIFIED = [
+    "freedom_fighter_1965_broader_scope",
+    "freedom_fighter_1965_income_limit",
+    "freedom_fighter_1990_goa_liberation_extension",
+    "additional_conditions",
+]
+
+
+def _assert_scheme_37_phase4c1_delta(test_case, old_result, new_result):
+    # Phase 4C.1: baseline S37 was unverified-only; current adds only the
+    # verified Freedom Fighter relation missing-input requirement.
+    test_case.assertEqual(
+        old_result["match_status"], MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION
+    )
+    test_case.assertEqual(old_result["failed_verified_rules"], [])
+    test_case.assertEqual(old_result["missing_student_info"], [])
+    test_case.assertEqual(old_result["unverified_conditions"], S37_BASELINE_UNVERIFIED)
+    test_case.assertEqual(new_result["match_status"], MATCH_STATUS_NEEDS_STUDENT_INFO)
+    test_case.assertEqual(new_result["failed_verified_rules"], [])
+    test_case.assertEqual(
+        new_result["missing_student_info"], ["freedom_fighter_relation"]
+    )
+    test_case.assertEqual(new_result["unverified_conditions"], S37_CURRENT_UNVERIFIED)
+
+
 class EligibilityPhase3B1AdmissionTypeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -217,6 +243,10 @@ class EligibilityPhase3B1AdmissionTypeTests(unittest.TestCase):
                 self.assertEqual(len(old_res), 45)
                 self.assertEqual(len(new_res), 45)
                 for o, n in zip(old_res, new_res):
+                    if o["scheme_id"] == 37:
+                        with self.subTest(adm=adm, caste=caste, scheme_id=37):
+                            _assert_scheme_37_phase4c1_delta(self, o, n)
+                        continue
                     if o["scheme_id"] in (23, 24, 43, 45):
                         continue
                     with self.subTest(adm=adm, caste=caste, scheme_id=o["scheme_id"]):
@@ -277,6 +307,10 @@ class EligibilityPhase3B2Scheme25GapTests(unittest.TestCase):
                 self.assertEqual(len(old_res), 45)
                 self.assertEqual(len(new_res), 45)
                 for o, n in zip(old_res, new_res):
+                    if o["scheme_id"] == 37:
+                        with self.subTest(gap=gap, code=code, scheme_id=37):
+                            _assert_scheme_37_phase4c1_delta(self, o, n)
+                        continue
                     if o["scheme_id"] in (25, 43, 45):
                         continue
                     with self.subTest(gap=gap, code=code, scheme_id=o["scheme_id"]):
@@ -362,6 +396,10 @@ class EligibilityPhase3B3Scheme43Tests(unittest.TestCase):
                 self.assertEqual(len(old_res), 45)
                 self.assertEqual(len(new_res), 45)
                 for o, n in zip(old_res, new_res):
+                    if o["scheme_id"] == 37:
+                        with self.subTest(income=income, religion=religion, scheme_id=37):
+                            _assert_scheme_37_phase4c1_delta(self, o, n)
+                        continue
                     if o["scheme_id"] in (43, 45):
                         continue
                     with self.subTest(income=income, religion=religion, scheme_id=o["scheme_id"]):
@@ -417,6 +455,29 @@ class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
                     # Phase 4B.2 verified School (Class 11-12) additions only.
                     old_copy["eligibility"]["course_levels"].append("School")
                     old_copy["eligibility"]["course_types"].append("School")
+                if sid == 37:
+                    # Phase 4C.1 verified Freedom Fighter relationship structured rule.
+                    old_copy["eligibility"]["special_condition"] = None
+                    old_copy["eligibility"]["freedom_fighter_relation"] = {
+                        "accepted": ["Son", "Daughter", "Wife", "Widow"],
+                        "not_applicable": ["None", "Not applicable"],
+                        "display_text": "Applicant must be the Son, Daughter, Wife or Widow of a Freedom Fighter.",
+                        "evidence": {
+                            "status": "verified",
+                            "source": "MahaDBT 1.0 Scheme 37 detail page (Eligibility); GR MIS 1465-H dated 23.11.1965; School Education GR dated 25.10.2004 (PDF/22.pdf)",
+                        },
+                    }
+                    old_copy["unverified_conditions"] = [
+                        "freedom_fighter_1965_broader_scope",
+                        "freedom_fighter_1965_income_limit",
+                        "freedom_fighter_1990_goa_liberation_extension",
+                    ]
+                    old_copy["rule_evidence"] = {
+                        "freedom_fighter_relation": "verified",
+                        "freedom_fighter_1965_broader_scope": "needs_official_verification",
+                        "freedom_fighter_1965_income_limit": "needs_official_verification",
+                        "freedom_fighter_1990_goa_liberation_extension": "needs_official_verification",
+                    }
                 self.assertEqual(new, old_copy)
         expected_changed = sorted({1, 45} | set(PHASE_3C5_VERIFIED_URLS.keys()))
         self.assertEqual(changed_ids, expected_changed)
@@ -476,6 +537,10 @@ class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
                 self.assertEqual(len(old_res), 45)
                 self.assertEqual(len(new_res), 45)
                 for o, n in zip(old_res, new_res):
+                    if o["scheme_id"] == 37:
+                        with self.subTest(income=income, religion=religion, scheme_id=37):
+                            _assert_scheme_37_phase4c1_delta(self, o, n)
+                        continue
                     if o["scheme_id"] == 45:
                         continue
                     with self.subTest(income=income, religion=religion, scheme_id=o["scheme_id"]):

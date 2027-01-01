@@ -265,6 +265,37 @@ class EligibilityPhase2DirectorateMatcherTests(unittest.TestCase):
             for o, n in zip(old_res, new_res):
                 if o["scheme_id"] in activated:
                     continue
+                if o["scheme_id"] == 37:
+                    with self.subTest(course=code, scheme_id=37):
+                        # Phase 4C.1: baseline S37 was unverified-only; current adds only
+                        # the verified Freedom Fighter relation missing-input requirement.
+                        self.assertEqual(
+                            o["match_status"],
+                            MATCH_STATUS_NEEDS_OFFICIAL_VERIFICATION,
+                        )
+                        self.assertEqual(o["failed_verified_rules"], [])
+                        self.assertEqual(o["missing_student_info"], [])
+                        self.assertEqual(
+                            o["unverified_conditions"],
+                            ["special_condition", "additional_conditions"],
+                        )
+                        self.assertEqual(
+                            n["match_status"], MATCH_STATUS_NEEDS_STUDENT_INFO
+                        )
+                        self.assertEqual(n["failed_verified_rules"], [])
+                        self.assertEqual(
+                            n["missing_student_info"], ["freedom_fighter_relation"]
+                        )
+                        self.assertEqual(
+                            n["unverified_conditions"],
+                            [
+                                "freedom_fighter_1965_broader_scope",
+                                "freedom_fighter_1965_income_limit",
+                                "freedom_fighter_1990_goa_liberation_extension",
+                                "additional_conditions",
+                            ],
+                        )
+                    continue
                 with self.subTest(course=code, scheme_id=o["scheme_id"]):
                     self.assertEqual(n["match_status"], o["match_status"])
                     self.assertEqual(n["failed_verified_rules"], o["failed_verified_rules"])

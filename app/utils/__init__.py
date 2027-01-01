@@ -40,6 +40,7 @@ _ACTIVE_RULE_KEYS = {
     "eligible_directorates",
     "applicant_types",
     "admission_types",
+    "freedom_fighter_relation",
     "income_criteria",
     "income_slabs",
     "disability_required",
@@ -423,6 +424,35 @@ def _evaluate_scheme(inputs, scholarship):
             else:
                 _add_unique(failed_verified_rules, "applicant_types")
 
+    # 7b — Freedom Fighter relationship (structured verified condition, Scheme 37 only)
+    ff_rule = elig.get("freedom_fighter_relation")
+    if ff_rule and "freedom_fighter_relation" not in unverified_keys:
+        if not isinstance(ff_rule, dict):
+            _add_unique(unverified_conditions, "freedom_fighter_relation")
+            scheme_needs_verification = True
+        else:
+            accepted_relations = {
+                _normalize_token(item)
+                for item in (ff_rule.get("accepted") or ())
+                if _normalize_token(item)
+            }
+            not_applicable_relations = {
+                _normalize_token(item)
+                for item in (ff_rule.get("not_applicable") or ())
+                if _normalize_token(item)
+            }
+            user_ff_relation = inputs.get("freedom_fighter_relation")
+            if _is_missing(user_ff_relation):
+                _add_unique(missing_student_info, "freedom_fighter_relation")
+            else:
+                normalized_ff_relation = _normalize_token(user_ff_relation)
+                if normalized_ff_relation in accepted_relations:
+                    pass
+                elif normalized_ff_relation in not_applicable_relations:
+                    _add_unique(failed_verified_rules, "freedom_fighter_relation")
+                else:
+                    _add_unique(missing_student_info, "freedom_fighter_relation")
+
     # 8 — Admission Type (CAP treated as subset of Regular;
     # entrance/merit bases CET/NEET/Merit are evaluated independently from Regular/CAP.)
     adm = elig.get("admission_types")
@@ -629,6 +659,7 @@ def _evaluate_scheme(inputs, scholarship):
         "benefits":              scholarship.get("benefits"),
         "seat_quota":            scholarship.get("seat_quota"),
         "additional_conditions": elig.get("additional_conditions"),
+        "freedom_fighter_relation": elig.get("freedom_fighter_relation"),
         "incompatible_with":     scholarship.get("incompatible_with"),
         "compatible_with":       scholarship.get("compatible_with"),
         "dependent_on":          scholarship.get("dependent_on"),

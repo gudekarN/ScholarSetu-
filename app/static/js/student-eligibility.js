@@ -64,6 +64,11 @@ function getSpecialEligibilityFieldVisibility(courseCode) {
     };
 }
 
+function getFreedomFighterRelationVisibility(courseCode) {
+    const code = String(courseCode || '').trim();
+    return code.startsWith('UG-') || code.startsWith('PG-');
+}
+
 function setFieldVisible(wrapId, visible) {
     const el = document.getElementById(wrapId);
     if (el) el.style.display = visible ? '' : 'none';
@@ -84,6 +89,7 @@ function updateAcademicFieldVisibility() {
     setFieldVisible('elig-grad-stream-wrap', vis.gradStream);
     setFieldVisible('elig-grad-pct-wrap', vis.gradPct);
     setFieldVisible('elig-dependent-wrap', specialVis.isDependent);
+    setFieldVisible('elig-freedom-fighter-relation-wrap', getFreedomFighterRelationVisibility(courseCode));
     setFieldVisible('elig-admission-exam-wrap', specialVis.admissionExamType);
 }
 
@@ -194,6 +200,9 @@ async function runEligibilityCheck(e) {
     const specialVis = getSpecialEligibilityFieldVisibility(courseCode);
     const dependentRaw = specialVis.isDependent ? val('elig-dependent').trim() : '';
     const isDependentVal = dependentRaw === 'yes' ? true : (dependentRaw === 'no' ? false : null);
+    const freedomFighterRelationVal = getFreedomFighterRelationVisibility(courseCode)
+        ? (val('elig-freedom-fighter-relation').trim() || null)
+        : null;
     const admissionExamVal = specialVis.admissionExamType ? (val('elig-admission-exam').trim() || null) : null;
 
     // Previous year percentage — validate optional 0–100 finite number, null if blank
@@ -257,6 +266,7 @@ async function runEligibilityCheck(e) {
         gap_years:              gapInt,
         applicant_type:         val('elig-applicant') === 'DayScholar' ? 'Day Scholar' : val('elig-applicant'),
         is_dependent:           isDependentVal,
+        freedom_fighter_relation: freedomFighterRelationVal,
         disability:             disabilityVal,
         disability_percentage:  disPct,
     };
@@ -570,6 +580,7 @@ function formatMissingStudentInfo(key) {
         stream: 'Current course stream',
         applicant_type: 'Applicant type (Day Scholar / Hosteller)',
         is_dependent: 'Dependent status (e.g., Ex-Servicemen dependent)',
+        freedom_fighter_relation: 'Freedom Fighter relationship (Son / Daughter / Wife / Widow / None)',
         admission_type: 'Admission process (Regular / CAP)',
         admission_exam_type: 'Entrance / merit admission basis (CET / NEET / Merit)',
         income: 'Annual family income (in ₹)',
@@ -633,6 +644,7 @@ function formatFailedRule(key) {
         course_streams: 'Selected course stream is not eligible',
         eligible_directorates: 'Course directorate does not match the scheme\'s governing directorate',
         applicant_types: 'Applicant / dependent status does not meet the scheme requirement',
+        freedom_fighter_relation: 'Applicant is not the Son, Daughter, Wife or Widow of a Freedom Fighter',
         admission_types: 'Admission process or entrance/merit basis does not meet the scheme requirement',
         income_criteria: 'Annual family income is outside the verified limit',
         income_slabs: 'Income and SSC status do not match any verified income slab',
@@ -778,6 +790,9 @@ function formatUnverifiedCondition(key) {
         income_upper_cap_and_ssc_branch: 'Upper income cap and SSC branch (needs official verification)',
         non_professional_income_branch: 'Conditional non-professional income branch (needs official verification)',
         nationality: 'Nationality requirement',
+        freedom_fighter_1965_broader_scope: 'Freedom Fighter 1965 broader beneficiary scope (self, adopted/step children, grandchildren)',
+        freedom_fighter_1965_income_limit: 'Freedom Fighter 1965 income limit (Rs 300/month)',
+        freedom_fighter_1990_goa_liberation_extension: 'Goa Liberation movement extension',
     };
     const cleaned = String(key == null ? '' : key).trim();
     if (cleaned && Object.prototype.hasOwnProperty.call(labels, cleaned)) {
@@ -939,6 +954,16 @@ function buildSeatQuota(seat_quota) {
 
 // ── SECTION E — Additional conditions ─────────────────────────────────────────
 
+function buildFreedomFighterRelation(condition) {
+    if (!condition || typeof condition !== 'object' || Array.isArray(condition)) return '';
+    const configuredText = typeof condition.display_text === 'string' ? condition.display_text.trim() : '';
+    const text = configuredText || 'Applicant must be the Son, Daughter, Wife or Widow of a Freedom Fighter.';
+    return `<div class="freedom-fighter-relation-block" style="margin:10px 0; padding:10px 12px; background:rgba(124,58,237,.07); border:1.5px solid rgba(124,58,237,.28); border-left:4px solid #7c3aed; border-radius:8px;">
+        <div style="font-size:11.5px; font-weight:700; color:#5b21b6; text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px;">Freedom Fighter Eligibility</div>
+        <div style="font-size:12.5px; color:#4c1d95; font-weight:500; line-height:1.5;">${escHtml(text)}</div>
+    </div>`;
+}
+
 function buildAdditionalConditions(conditions) {
     if (!conditions || conditions.length === 0) return '';
     const rows = conditions.map(c => `
@@ -1063,7 +1088,7 @@ function buildSchemeCard(scheme, schemeMap) {
         scheme_id, name, department, category_label, selection_type,
         match_status, match_status_label, unverified_conditions,
         failed_verified_rules, missing_student_info, matched_income_slab,
-        benefits, seat_quota, additional_conditions,
+        benefits, seat_quota, additional_conditions, freedom_fighter_relation,
         dependent_on, documents_required, official_link,
     } = scheme;
 
@@ -1106,6 +1131,9 @@ function buildSchemeCard(scheme, schemeMap) {
 
         <!-- SECTION B4: Matched income slab -->
         ${buildMatchedIncomeSlab(matched_income_slab)}
+
+        <!-- SECTION B5: Verified Freedom Fighter relationship requirement -->
+        ${buildFreedomFighterRelation(freedom_fighter_relation)}
 
         <!-- SECTION C: Benefits -->
         ${buildBenefitsSummary(benefits)}

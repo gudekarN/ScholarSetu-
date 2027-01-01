@@ -410,6 +410,16 @@ _ALLOWED_APPLICANT_TYPES = {
     "hosteller": "Hosteller",
 }
 
+_ALLOWED_FREEDOM_FIGHTER_RELATIONS = {
+    "son": "Son",
+    "daughter": "Daughter",
+    "wife": "Wife",
+    "widow": "Widow",
+    "none": "None",
+    "not applicable": "None",
+    "none / not applicable": "None",
+}
+
 _ALLOWED_EMPLOYMENT_STATUSES = {
     "unemployed": "Unemployed",
     "parttime": "PartTime",
@@ -960,6 +970,15 @@ def check_eligibility_route():
     if applicant_type_error:
         return jsonify({"success": False, "message": applicant_type_error}), 400
 
+    freedom_fighter_relation, freedom_fighter_relation_error = _parse_optional_choice(
+        data.get("freedom_fighter_relation"),
+        _ALLOWED_FREEDOM_FIGHTER_RELATIONS,
+        "Freedom Fighter relationship",
+        "Son, Daughter, Wife, Widow, None",
+    )
+    if freedom_fighter_relation_error:
+        return jsonify({"success": False, "message": freedom_fighter_relation_error}), 400
+
     employment_status, employment_error = _parse_optional_choice(
         data.get("employment_status"), _ALLOWED_EMPLOYMENT_STATUSES,
         "Employment status", "Unemployed, PartTime, FullTime",
@@ -1121,6 +1140,7 @@ def check_eligibility_route():
         "gap_years":             gap_years,
         "applicant_type":        applicant_type,
         "is_dependent":          is_dependent,
+        "freedom_fighter_relation": freedom_fighter_relation,
         "disability":            disability,
         "disability_percentage": disability_percentage,
         "gender":                gender,

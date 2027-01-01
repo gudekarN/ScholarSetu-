@@ -135,6 +135,31 @@ class EligibilityPhase4B2SchoolTests(unittest.TestCase):
                     expected["eligibility"]["course_levels"].append("School")
                     expected["eligibility"]["course_types"].append("School")
                     self.assertEqual(current, expected)
+                elif sid == 37:
+                    # Phase 4C.1 verified Freedom Fighter relationship structured rule.
+                    expected = json.loads(json.dumps(base))
+                    expected["eligibility"]["special_condition"] = None
+                    expected["eligibility"]["freedom_fighter_relation"] = {
+                        "accepted": ["Son", "Daughter", "Wife", "Widow"],
+                        "not_applicable": ["None", "Not applicable"],
+                        "display_text": "Applicant must be the Son, Daughter, Wife or Widow of a Freedom Fighter.",
+                        "evidence": {
+                            "status": "verified",
+                            "source": "MahaDBT 1.0 Scheme 37 detail page (Eligibility); GR MIS 1465-H dated 23.11.1965; School Education GR dated 25.10.2004 (PDF/22.pdf)",
+                        },
+                    }
+                    expected["unverified_conditions"] = [
+                        "freedom_fighter_1965_broader_scope",
+                        "freedom_fighter_1965_income_limit",
+                        "freedom_fighter_1990_goa_liberation_extension",
+                    ]
+                    expected["rule_evidence"] = {
+                        "freedom_fighter_relation": "verified",
+                        "freedom_fighter_1965_broader_scope": "needs_official_verification",
+                        "freedom_fighter_1965_income_limit": "needs_official_verification",
+                        "freedom_fighter_1990_goa_liberation_extension": "needs_official_verification",
+                    }
+                    self.assertEqual(current, expected)
                 else:
                     self.assertEqual(current, base)
 

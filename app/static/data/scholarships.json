@@ -4616,10 +4616,23 @@
             "previous_exam": null,
             "family_constraints": [],
             "special_categories": [],
-            "special_condition": {
-                "required": [
-                    "Applicant must be Son/Daughter/Wife/Widow of a Freedom Fighter"
-                ]
+            "special_condition": null,
+            "freedom_fighter_relation": {
+                "accepted": [
+                    "Son",
+                    "Daughter",
+                    "Wife",
+                    "Widow"
+                ],
+                "not_applicable": [
+                    "None",
+                    "Not applicable"
+                ],
+                "display_text": "Applicant must be the Son, Daughter, Wife or Widow of a Freedom Fighter.",
+                "evidence": {
+                    "status": "verified",
+                    "source": "MahaDBT 1.0 Scheme 37 detail page (Eligibility); GR MIS 1465-H dated 23.11.1965; School Education GR dated 25.10.2004 (PDF/22.pdf)"
+                }
             },
             "additional_conditions": [
                 "Applicable only for courses after 12th",
@@ -4672,7 +4685,18 @@
         "renewal_policy": [],
         "official_link": "https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA703C38E51A0C88CA9F14E2BAB30E38CD07F22F76EE9DCCA97D78964A4C",
         "updated_at": "2025",
-        "notes": ""
+        "notes": "",
+        "unverified_conditions": [
+            "freedom_fighter_1965_broader_scope",
+            "freedom_fighter_1965_income_limit",
+            "freedom_fighter_1990_goa_liberation_extension"
+        ],
+        "rule_evidence": {
+            "freedom_fighter_relation": "verified",
+            "freedom_fighter_1965_broader_scope": "needs_official_verification",
+            "freedom_fighter_1965_income_limit": "needs_official_verification",
+            "freedom_fighter_1990_goa_liberation_extension": "needs_official_verification"
+        }
     },
     {
         "scheme_id": 38,
