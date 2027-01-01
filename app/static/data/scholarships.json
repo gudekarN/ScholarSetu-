@@ -34,12 +34,14 @@
                 "PG",
                 "Diploma",
                 "ITI",
-                "PhD"
+                "PhD",
+                "School"
             ],
             "course_types": [
                 "Professional",
                 "Non-Professional",
-                "Technical"
+                "Technical",
+                "School"
             ],
             "course_streams": [],
             "admission_types": [
@@ -779,12 +781,14 @@
                 "PG",
                 "Diploma",
                 "ITI",
-                "PhD"
+                "PhD",
+                "School"
             ],
             "course_types": [
                 "Professional",
                 "Non-Professional",
-                "Technical"
+                "Technical",
+                "School"
             ],
             "course_streams": [],
             "admission_types": [
@@ -902,11 +906,13 @@
             "course_levels": [
                 "UG",
                 "PG",
-                "Diploma"
+                "Diploma",
+                "School"
             ],
             "course_types": [
                 "Professional",
-                "Technical"
+                "Technical",
+                "School"
             ],
             "course_streams": [],
             "admission_types": [

@@ -413,6 +413,10 @@ class EligibilityPhase3B4Scheme45Tests(unittest.TestCase):
                     }
                     old_copy["rule_evidence"].pop("income_criteria", None)
                     old_copy["official_link"] = self.EXPECTED_S45_URL
+                if sid in (1, 7, 8):
+                    # Phase 4B.2 verified School (Class 11-12) additions only.
+                    old_copy["eligibility"]["course_levels"].append("School")
+                    old_copy["eligibility"]["course_types"].append("School")
                 self.assertEqual(new, old_copy)
         expected_changed = sorted({1, 45} | set(PHASE_3C5_VERIFIED_URLS.keys()))
         self.assertEqual(changed_ids, expected_changed)
